@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audio Kontinuum：把连续强度编辑迁移到音频</title>
+    <meta
+      name="description"
+      content="基于 Kontinuous Kontext（arXiv 2510.08532）的音频迁移调研与 NeurIPS 2027 投稿规划：方法拆解、三域映射、相关工作与空白、backbone 选择、分阶段实验计划、风险，以及一段可直接复制的实验 prompt。"
+    />
+    <meta name="theme-color" content="#1a5f56" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231a5f56'/%3E%3Cpath d='M5 21c2.2-7 4.2-7 6.4 0s4.2 7 6.4 0 4.2-7 6.4 0' fill='none' stroke='%23fbf7f1' stroke-width='1.8'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#checklist">跳到计划清单</a>
+    <header class="hero">
+      <div class="wrap">
+        <p class="eyebrow">NeurIPS 2027 研究计划</p>
+        <h1>Audio Kontinuum：把连续强度编辑迁移到音频</h1>
+        <p class="lede">
+          基于 Kontinuous Kontext（arXiv 2510.08532）的音频迁移调研与 NeurIPS 2027 投稿规划：方法拆解、三域映射、相关工作与空白、backbone 选择、分阶段实验计划、风险，以及一段可直接复制的实验 prompt。
+        </p>
+        <ul class="chips">
+          <li>Speech</li>
+          <li>环境声 / SFX</li>
+          <li>Music &amp; Singing</li>
+          <li>源论文 arXiv 2510.08532</li>
+        </ul>
+        <div class="hero-grid">
+          <div class="panel">
+            <p class="kicker">最后更新 / Last updated</p>
+            <time class="updated-date" id="last-updated" datetime="2026-12-08">2026-12-08</time>
+            <p class="updated-detail" id="updated-detail">日期由 data/plan.json 与 data/competitors.json 的 lastUpdated 决定，加载后会写明两份文件各自的日期。</p>
+          </div>
+          <div class="panel" id="hero-progress">
+            <p class="kicker">计划进度 / Plan progress</p>
+            <p class="fine">进度由 data/plan.json 统计，加载后显示。</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout wrap">
+      <nav class="toc" id="toc" aria-label="目录">
+        <button class="toc-toggle" id="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-list">目录</button>
+        <p class="toc-label">目录</p>
+        <ol id="toc-list">
+          <li><a href="#checklist">计划清单 / Plan checklist</a></li>
+          <li><a href="#tldr">结论先行</a></li>
+          <li><a href="#paper">源论文方法拆解</a></li>
+          <li><a href="#mapping">组件到音频的映射（三域）</a></li>
+          <li><a href="#related">相关工作与空白</a></li>
+          <li><a href="#competitors">竞品与撞车风险 / Competitor &amp; overlap</a></li>
+          <li><a href="#backbones">Backbone 候选</a></li>
+          <li><a href="#distill">“大模型蒸馏 + morphing → benchmark”可行性</a></li>
+          <li><a href="#question">如何量化“什么程度的 text 控制是合理的”</a></li>
+          <li><a href="#plan">分阶段计划</a></li>
+          <li><a href="#timeline">时间线</a></li>
+          <li><a href="#risks">风险</a></li>
+          <li><a href="#prompt">实验 prompt（可复制）</a></li>
+          <li><a href="#refs">参考链接</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section id="checklist">
+          <h2>计划清单 / Plan checklist</h2>
+          <div class="checklist-head">
+            <p>
+              每一步都对应后文「分阶段计划」里的原文，状态只从 <code>data/plan.json</code> 读取。把对应条目的 <code>status</code> 改成 <code>todo</code>、<code>doing</code> 或 <code>done</code> 后刷新本页即可。叙事、指标和取舍仍以后文为准。
+            </p>
+            <p class="callout callout-warn" id="data-error" hidden></p>
+            <noscript>
+              <p class="callout callout-warn">需要启用 JavaScript，才能从 data/plan.json 和 data/competitors.json 渲染清单与竞品。其余章节是静态 HTML。</p>
+            </noscript>
+            <div class="filters" role="group" aria-label="按状态筛选计划步骤">
+              <button type="button" data-plan-filter="all" aria-pressed="true">全部</button>
+              <button type="button" data-plan-filter="todo" aria-pressed="false">未开始 · todo</button>
+              <button type="button" data-plan-filter="doing" aria-pressed="false">进行中 · doing</button>
+              <button type="button" data-plan-filter="done" aria-pressed="false">已完成 · done</button>
+            </div>
+          </div>
+          <div id="plan-root">
+            <p class="fine">正在读取 data/plan.json…</p>
+          </div>
+        </section>
+
+        <section id="tldr">
+          <h2>结论先行</h2>
+          <div class="callout">
+            <p class="callout-lead">推荐路线</p>
+            <p>
+              先用 SAO-Instruct 做 1–2 周的机制验证（它已经是开源的 instruction audio editor，等价于 Flux Kontext 的角色），主战场放在 ACE-Step 1.5 上的 music/song 编辑（MIT 协议、2B DiT、自带 cover/repaint 编辑），YuE2 作为第二个 teacher 和 benchmark 对象。环境声单独做容易被 FoleyForge（Adobe，2026-11）抢先，只作为验证域；singing 是故事的主角。
+            </p>
+          </div>
+          <ul>
+            <li>“大模型蒸馏 + morphing”可行，但它应该是方法的数据引擎（teacher 生成满强度编辑 → morph 生成中间强度 → 过滤 → 蒸馏成带强度滑杆的 student），而不是 benchmark 本身。</li>
+            <li>YuE2（CC BY-NC 4.0，学术可用）和 ACE-Step 1.5（MIT）可以当 teacher；Suno 不行：其服务条款第 10 条明确禁止用输出训练其他 AI 模型，且没有公开 API。Suno 只能作为被评测的黑盒系统，小规模手动生成。</li>
+            <li>科学问题落地为“text 的控制分辨率”：纯文字（slightly / very…）能可靠区分几档强度、在哪个强度区间内内容身份还能保住。这是 benchmark 的核心指标，也是区别于“把图像方法搬到音频”的 insight。</li>
+            <li>最大风险：同期工作（FoleyForge、FreeSliders 音频部分、Smorph）+ 音频特有的“混音式假平滑”（交叉淡化听起来平滑但语义上只是两段声音叠加）。</li>
+          </ul>
+        </section>
+
+        <section id="paper">
+          <h2>源论文方法拆解：Kontinuous Kontext</h2>
+          <p>
+            Kontinuous Kontext（Parihar, Patashnik, Ostashev, Radhakrishnan, Cohen-Or, Wang；Snap / TAU / IISc，arXiv 2510.08532v2）在 instruction 编辑模型 Flux Kontext（DiT，flow matching）上加一个标量编辑强度 s ∈ [0,1]。它不插值 latent、不插值 text embedding、也不插值 LoRA 权重；而是训练一个轻量 strength projector：输入 s（正弦编码 → 768 维）与 pooled CLIP 文本嵌入（768 维）拼接，经 4 层 MLP（1536→6144×4）输出 text token 的 modulation 参数偏移 Δy_shift、Δy_scale（各 3072 维，即 AdaLN 式调制空间），同时在全部 attention 投影上训练 rank-4 LoRA，用标准 flow matching loss 训练，10% 概率丢弃强度条件。关键观察是：直接把 text token 的 modulation 参数乘以 0.5–2.0 的标量，就能改变编辑强度且保持身份。morphing 只用在造数据：Qwen-VL 生成指令 → Flux Kontext 生成满强度编辑 → FreeMorph（反演两端点 + 对 self-attention 做 guided slerp）生成 N=6 个中间图 → 用 LPIPS 过滤反演失败、弱编辑，并用相邻距离序列相对均匀分布的 KL（阈值 0.15）过滤不平滑轨迹，110K → 约 64K/66K 条轨迹（正文与附录数字略有出入）。评测在 PIE-Bench（540 张，去掉 add/remove）上：平滑度 δsmooth（DreamSim 距离的三角不等式缺口，取序列最大值），指令遵循 CLIP-dir，DINO 距离随 s 的线性度 |r|，以及 20 人的成对用户研究。训练 8×A100 约 72 小时，512×512，28 步推理。
+          </p>
+          <p class="scroll-hint">列比较多时可以横向滚动。强调行是 Kontinuous Kontext。</p>
+          <div class="table-wrap">
+            <table>
+              <caption class="fine">对比与消融。评测设置见上段（PIE-Bench，540 张，去掉 add/remove）。</caption>
+              <thead>
+                <tr>
+                  <th>对比</th>
+                  <th class="num">δsmooth ↓</th>
+                  <th class="num">CLIP-dir ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>DiffMorpher</td>
+                  <td class="num">0.371</td>
+                  <td class="num">0.181</td>
+                </tr>
+                <tr>
+                  <td>FreeMorph</td>
+                  <td class="num">0.365</td>
+                  <td class="num">0.189</td>
+                </tr>
+                <tr>
+                  <td>WAN-Video 插帧</td>
+                  <td class="num">0.853</td>
+                  <td class="num">0.269</td>
+                </tr>
+                <tr class="is-emphasis">
+                  <td>Kontinuous Kontext</td>
+                  <td class="num">0.329</td>
+                  <td class="num">0.241</td>
+                </tr>
+                <tr>
+                  <td>消融：text-space 条件（多一个 token）</td>
+                  <td class="num">1.468</td>
+                  <td class="num">0.191</td>
+                </tr>
+                <tr>
+                  <td>消融：projector 不输入文本</td>
+                  <td class="num">1.092</td>
+                  <td class="num">0.141</td>
+                </tr>
+                <tr>
+                  <td>消融：不过滤</td>
+                  <td class="num">0.483</td>
+                  <td class="num">0.228</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>对我们最有用的三点：强度信息放在 modulation 空间而不是 text 空间；projector 必须看到指令文本（否则不同编辑类型的强度不校准）；数据过滤比 morph 方法本身更重要。</p>
+        </section>
+
+        <section id="mapping">
+          <h2>组件到音频的映射（三域）</h2>
+          <p class="scroll-hint">窄屏可以横向滚动这张表。</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>源论文组件</th>
+                  <th>Speech</th>
+                  <th>环境声 / SFX</th>
+                  <th>Music &amp; Singing</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>基础编辑器（Flux Kontext）</td>
+                  <td>Step-Audio-EditX（情绪/风格/副语言编辑，Apache-2.0）；CosyVoice 3 / F5-TTS 做 in-context 重合成</td>
+                  <td>SAO-Instruct（开源，Stable Audio Open 微调）</td>
+                  <td>ACE-Step 1.5 cover / repaint；YuE2 zero-shot cover 与乐谱编辑；singing 可参考 AnyEdit</td>
+                </tr>
+                <tr>
+                  <td>指令生成（Qwen-VL + GPT-4 few-shot）</td>
+                  <td>音频 LLM（如 Qwen3-Omni）对源语音写情绪/语速/音色指令</td>
+                  <td>AudioCaps/WavCaps 字幕 → LLM 写编辑指令（SAO-Instruct 的做法）</td>
+                  <td>按类别模板：风格/流派、配器、情绪、制作（混响/失真）、演唱技巧（气声、颤音）</td>
+                </tr>
+                <tr>
+                  <td>中间强度生成（FreeMorph）</td>
+                  <td>说话人/情绪向量插值（EmoKnob 式）、Fugatto 式 velocity 加权（无开源权重）</td>
+                  <td>MorphFader（cross-attn Q/K/V 插值）、SoundMorpher（感知均匀 morph 因子）</td>
+                  <td>ComposableART 式 velocity 加权、Smorph（保持时间结构）、Music2Latent slerp；DSP 类编辑可直接给真值强度</td>
+                </tr>
+                <tr>
+                  <td>过滤（LPIPS + KL 均匀性）</td>
+                  <td>WavLM/ECAPA 说话人距离 + emotion2vec 强度 + WER 门槛</td>
+                  <td>CLAP 音频嵌入距离 + 多尺度 log-mel 距离</td>
+                  <td>MERT 距离 + chroma/F0 保持 + 歌词 WER 门槛 + 节拍一致性</td>
+                </tr>
+                <tr>
+                  <td>注入位置（text-token modulation）</td>
+                  <td>flow-matching 声学阶段的 AdaLN；AR 阶段需改成 soft prompt / activation steering</td>
+                  <td>SAO 用 cross-attention：对文本 K/V 投影或文本嵌入做 scale/shift</td>
+                  <td>ACE-Step DiT 文本走 cross-attention（同 SAO）；TangoFlux 是 FLUX 式，文本流有 AdaLN，最接近原文</td>
+                </tr>
+                <tr>
+                  <td>pooled CLIP 文本嵌入</td>
+                  <td>pooled 指令嵌入（T5 / Qwen）</td>
+                  <td>pooled T5 或 CLAP 文本嵌入</td>
+                  <td>Qwen3-Embedding pooled（ACE-Step 自带）</td>
+                </tr>
+                <tr>
+                  <td>评测：δsmooth（DreamSim）</td>
+                  <td>WavLM 特征距离；需要人评校准</td>
+                  <td>CLAP / msMel 距离</td>
+                  <td>MERT / CLAP-music 距离；需要人评校准（音频没有公认的 DreamSim 对应物）</td>
+                </tr>
+                <tr>
+                  <td>评测：CLIP-dir</td>
+                  <td>情绪分类器概率方向 + CLAP-dir</td>
+                  <td>CLAP-dir（FoleyForge 也用）</td>
+                  <td>CLAP-dir + 风格分类器方向</td>
+                </tr>
+                <tr>
+                  <td>身份保持</td>
+                  <td>SIM（说话人相似度）+ WER</td>
+                  <td>CLAP 输入-输出相似度</td>
+                  <td>歌词 WER/PER、F0 RMSE、chroma 相似度、歌手相似度</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout callout-warn">
+            <p class="callout-lead">音频特有陷阱</p>
+            <p>
+              波形交叉淡化（crossfade）天然“平滑”且单调，δsmooth 会很好看，但它只是把两段声音叠在一起，不是“半爵士”的混合体。必须加一个“混合检测”指标（例如中间点与 0.5·源 + 0.5·目标 混音的嵌入距离，或分离后的双源能量比）并把 crossfade 作为必比的基线。
+            </p>
+          </div>
+        </section>
+
+        <section id="related">
+          <h2>相关工作与空白</h2>
+          <p class="scroll-hint">窄屏可以横向滚动这张表。</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>工作</th>
+                  <th>域</th>
+                  <th>做法</th>
+                  <th>连续强度？</th>
+                  <th>与我们的关系</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>MorphFader (2408.07260)</td>
+                  <td>SFX</td>
+                  <td>AudioLDM cross-attn Q/K/V 插值，训练免费</td>
+                  <td>是（α）</td>
+                  <td>两个 prompt 之间 morph，不是编辑已有音频；可作数据引擎</td>
+                </tr>
+                <tr>
+                  <td>SoundMorpher (2410.02144)</td>
+                  <td>SFX/音乐</td>
+                  <td>AudioLDM2 + 感知距离二分搜索得均匀 morph</td>
+                  <td>是</td>
+                  <td>感知均匀思路可直接借来做数据和指标</td>
+                </tr>
+                <tr>
+                  <td>Smorph (2610.06478)</td>
+                  <td>乐器音</td>
+                  <td>结构引导的组合 guidance，保持时间结构</td>
+                  <td>是</td>
+                  <td>音乐 morph 最新基线</td>
+                </tr>
+                <tr>
+                  <td>Fugatto / ComposableART (ICLR 2025)</td>
+                  <td>全域</td>
+                  <td>多指令 velocity 加权、逐帧权重</td>
+                  <td>是（推理时）</td>
+                  <td>无开源权重；是“推理时 knob”类基线的代表</td>
+                </tr>
+                <tr>
+                  <td>FreeSliders (2511.00103)</td>
+                  <td>图像/音频/视频</td>
+                  <td>训练免费的 Concept Sliders，SAO 上评测</td>
+                  <td>是</td>
+                  <td>生成而非编辑；提出了尺度饱和与非线性问题</td>
+                </tr>
+                <tr>
+                  <td>ControlVCI (2509.17219)</td>
+                  <td>通用音频</td>
+                  <td>免反演编辑，φ 控制强度</td>
+                  <td>是（推理时）</td>
+                  <td>训练免费基线</td>
+                </tr>
+                <tr>
+                  <td>FoleyForge (2611.08695)</td>
+                  <td>SFX</td>
+                  <td>rectified-flow 编辑器 + msMel 编辑强度经 CFG 控制 + SILA 文字档位</td>
+                  <td>是（训练得到）</td>
+                  <td>最直接的竞品；只做 SFX，强度定义为声学距离而非感知/语义，backbone 不开源（代码是否开源未核实）</td>
+                </tr>
+                <tr>
+                  <td>SAO-Instruct (2510.22795, NeurIPS 2025)</td>
+                  <td>SFX</td>
+                  <td>SAO 微调成自由指令编辑器</td>
+                  <td>否</td>
+                  <td>我们的第一个 base editor</td>
+                </tr>
+                <tr>
+                  <td>AUDIT (NeurIPS 2023) / ZETA (ICML 2024) / AudioMorphix (2505.16076)</td>
+                  <td>SFX/音乐</td>
+                  <td>指令编辑 / DDPM 反演 / 训练免费区域编辑</td>
+                  <td>否或间接</td>
+                  <td>经典编辑基线</td>
+                </tr>
+                <tr>
+                  <td>MusicMagus (2402.06178) / Instruct-MusicGen (2405.18386)</td>
+                  <td>音乐</td>
+                  <td>文本方向编辑 / 加删提取 stem</td>
+                  <td>否</td>
+                  <td>音乐编辑基线</td>
+                </tr>
+                <tr>
+                  <td>RLScale-LoRA (ACM MM 2025) / 流派 activation steering (2506.10225)</td>
+                  <td>音乐</td>
+                  <td>按属性训练的强度 LoRA / α 缩放激活方向</td>
+                  <td>是（逐属性）</td>
+                  <td>对应原文的 domain-specific 基线（Concept Sliders 类）</td>
+                </tr>
+                <tr>
+                  <td>EmoKnob (EMNLP 2024) / Step-Audio-EditX</td>
+                  <td>Speech</td>
+                  <td>说话人嵌入加情绪方向 α / 迭代编辑加强情绪</td>
+                  <td>是 / 离散迭代</td>
+                  <td>speech 强度基线</td>
+                </tr>
+                <tr>
+                  <td>AnyEdit (2610.15665) / YingMusic-Singer / CLASVS</td>
+                  <td>Singing</td>
+                  <td>指令编辑歌声内容、风格；保旋律改歌词</td>
+                  <td>否</td>
+                  <td>singing 编辑基线与数据参考</td>
+                </tr>
+                <tr>
+                  <td>MMAE (2606.07229)</td>
+                  <td>全域 benchmark</td>
+                  <td>2,000 样本 rubric 评测，EMR &lt; 5%</td>
+                  <td>不评测强度</td>
+                  <td>现有 benchmark 不测“程度”，正是空白</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <p class="callout-lead">空白（我们填的位置）</p>
+            <p>
+              目前没有一个统一的方法能对 speech / 环境声 / song 的任意自由指令编辑给出校准过的、感知线性的连续强度；也没有 benchmark 去测“纯文字能控制到多细”。FoleyForge 只覆盖 SFX 且强度是声学 L1 距离；MMAE 等 benchmark 只测编辑对不对，不测编辑程度。singing/song 的连续编辑（保歌词、保旋律、只调风格/情绪/演唱技巧的强度）几乎空白。
+            </p>
+          </div>
+        </section>
+
+        <section id="competitors">
+          <h2>竞品与撞车风险 / Competitor &amp; overlap</h2>
+          <p>
+            以下取自 2026-12-08（Europe/London）的竞品扫描。结构化条目共 52 条，在 <code>data/competitors.json</code>，字段为 name、link、org、date、domain、summary、code、overlap（高 / 中 / 低）、differentiation。扫描文件之外没有另补条目。上文「相关工作与空白」仍是原规划的写法；本节末尾单列对那份规划的修正建议。
+          </p>
+          <ul class="section-nav">
+            <li><a href="#comp-verdict">结论</a></li>
+            <li><a href="#comp-matrix">撞车矩阵</a></li>
+            <li><a href="#comp-top5">最危险的 5 个</a></li>
+            <li><a href="#comp-gaps">仍然开放</a></li>
+            <li><a href="#comp-position">推荐定位与必比基线</a></li>
+            <li><a href="#comp-limits">检索局限</a></li>
+            <li><a href="#comp-actions">行动与修正</a></li>
+            <li><a href="#comp-list">52 条清单</a></li>
+          </ul>
+
+          <h3 id="comp-verdict">结论（先看这里）</h3>
+          <div class="callout callout-warn">
+            <p class="callout-lead">总体撞车风险：高</p>
+            <p>但“高”集中在“方法叙事”上，不在整个想法上。</p>
+          </div>
+          <ul>
+            <li><strong>“把 Kontinuous Kontext 搬到音乐，并认为 morphing 是上游瓶颈”这条叙事已经被 ICLR 2027 在投论文 MusicMorpher 占了。</strong>它的摘要第一句就是 “Continuous-strength instruction editing …”，并点名 Kontinuous Kontext、FreeMorph。这是目前发现的最危险对手（评审均分偏低，但它公开挂在 OpenReview 上，审稿人有可能已经知道它）。</li>
+            <li><strong>环境声/SFX 上的“可训练的连续 edit strength + 文字强度档位”已被 FoleyForge（Adobe，ICASSP 2027）占了。</strong>我们不可能在 SFX 上再当第一。</li>
+            <li><strong>speech 上的“文字能控制到多细”已有 E-VOC（ICASSP 2026）做了人评</strong>，speech 上的连续情绪强度 steering 也已有一批工作（SEmoEdit、SteerSpeech、Emo-LiPO 等）。</li>
+            <li><strong>仍然明显空白（没有搜到任何工作）</strong>：①singing / song 的“保歌词、保旋律、保歌手”的指令连续强度编辑；②跨 speech / SFX / music / singing 的“文字控制分辨率”心理测量式 benchmark（可靠区分档数 K、同一个词的跨源一致性、edit→regenerate 边界）；③“大模型 teacher + morph 中间态 → 带强度的 student”这条蒸馏路径（音频里没有）；④对音频“混音式假平滑”的专门检测与校准的感知线性滑杆（图像里 UniSlider 做了线性化，但音频没有）。</li>
+          </ul>
+          <p><strong>建议定位</strong>：不要写成 “first to bring continuous-strength editing to audio”（MusicMorpher / FoleyForge 都在前面）。改写成 <strong>“用文字控制音频编辑的强度，到底能多细？”——一个测量问题 + 面向 singing/song 的可校准强度编辑器</strong>；方法是第二贡献，benchmark 与 insight 是第一贡献。</p>
+
+          <h3 id="comp-matrix">按子方向的撞车矩阵</h3>
+          <p class="scroll-hint">窄屏可以横向滚动。</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>子方向</th>
+                  <th>撞车风险</th>
+                  <th>最危险的工作</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Music 整曲：morph 驱动的连续强度指令编辑</td>
+                  <td><span class="tag tag-danger">高</span></td>
+                  <td>MusicMorpher（ICLR 2027 在投）、Smorph、Mix2Morph</td>
+                  <td>叙事与数据引擎思路已被占；差异在“训练出的 projector 学生”和 singing</td>
+                </tr>
+                <tr>
+                  <td>SFX / 环境声：连续 edit strength + 文字档位</td>
+                  <td><span class="tag tag-danger">高</span></td>
+                  <td>FoleyForge（Adobe）、FreeSliders、Audio Concept Sliders</td>
+                  <td>建议只作验证域</td>
+                </tr>
+                <tr>
+                  <td>Speech：连续情绪/属性强度</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>SEmoEdit、SteerSpeech、ProbeCRC、Emo-LiPO</td>
+                  <td>都是单属性、逐属性训练或训练无关，没有统一指令强度</td>
+                </tr>
+                <tr>
+                  <td>Speech：text 控制分辨率评测</td>
+                  <td><span class="tag tag-danger">高（仅此子问题）</span></td>
+                  <td>E-VOC（2509.13989）</td>
+                  <td>必须引用，不能再声称新问题</td>
+                </tr>
+                <tr>
+                  <td>Singing / song：指令连续强度编辑（保身份）</td>
+                  <td><span class="tag tag-ok">低（空白）</span></td>
+                  <td>SongCraft（Meta，离散属性替换）、AnyEdit（NeurIPS 2026，内容编辑）、YuE2/ACE-Step（teacher）</td>
+                  <td>都没有强度轴</td>
+                </tr>
+                <tr>
+                  <td>Music/Singing：text 控制分辨率 benchmark</td>
+                  <td><span class="tag tag-warn">低–中</span></td>
+                  <td>SILA（预设档位）、FoleyForge 的 SILA 档位、Beyond Prompted Agreement、MMAE/SMEBench</td>
+                  <td>只有碎片，没有心理测量式的整体问题</td>
+                </tr>
+                <tr>
+                  <td>大模型蒸馏 + morph → 强度 student</td>
+                  <td><span class="tag tag-ok">低（空白）</span></td>
+                  <td>未发现</td>
+                  <td>Suno 条款限制训练，只能黑盒评测</td>
+                </tr>
+                <tr>
+                  <td>产品层（Suno / Udio / ElevenLabs / Lyria / Firefly）</td>
+                  <td><span class="tag tag-ok">低（不构成学术撞车）</span></td>
+                  <td>Udio Remix Variance、Suno Creative Sliders、ElevenLabs condition_strength</td>
+                  <td>它们是“被测对象”和动机证据</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="comp-top5">最危险的 5 个（按威胁排序）</h3>
+          <ol>
+            <li>
+              <strong>MusicMorpher: Music Morphing via Style Tokens</strong>（ICLR 2027 在投）—
+              <a href="https://acceptodds.com/papers/iclr2027-49500">https://acceptodds.com/papers/iclr2027-49500</a>，项目页
+              <a href="https://musicmorpher.github.io/">https://musicmorpher.github.io/</a>。叙事、数据引擎、轨迹级指标都与我们的 Phase 1 重合；无代码；3 位评审均分 2.00（量表未核实），主要批评：related work 缺失、不可复现、“training-free”不严谨、语义插值有效性评估不足。结果未出；即使被拒，作者很可能改投（ICASSP/NeurIPS 2027 都有可能）。
+            </li>
+            <li>
+              <strong>FoleyForge</strong>（Adobe / NYU，2026-11-05，ICASSP 2027）—
+              <a href="https://arxiv.org/abs/2611.08695">https://arxiv.org/abs/2611.08695</a>。训练得到的 edit strength（msMel 距离，经 CFG）+ none/subtle/moderate/pronounced/drastic 文字档位，单调上升。无官方代码。Adobe 这一组（Sketch2Sound→SILA→Mix2Morph→Smorph→FoleyForge→CrossEdit）连续在“声音 morph / 可控编辑”上发表，向音乐/歌曲扩展只是时间问题。
+            </li>
+            <li>
+              <strong>E-VOC：Do You Hear What I Mean?</strong>（ICASSP 2026）—
+              <a href="https://arxiv.org/abs/2509.13989">https://arxiv.org/abs/2509.13989</a>。speech 上程度副词 + 分级情绪强度的人评，已经证明“文字只能分很粗的档”。我们的 benchmark 在 speech 一块只能算延伸。
+            </li>
+            <li>
+              <strong>FreeSliders</strong>（2025-10-30）—
+              <a href="https://arxiv.org/abs/2511.00103">https://arxiv.org/abs/2511.00103</a>。在 SAO 上评测音频 slider，还提出了“尺度饱和 + 感知均匀重参数化”；审稿人会问“和它的音频部分有何区别”。有开源代码，可直接当基线。
+            </li>
+            <li>
+              <strong>UniSlider</strong>（图像，2026-10-05）—
+              <a href="https://arxiv.org/abs/2610.06831">https://arxiv.org/abs/2610.06831</a>。“滑杆必须感知线性、单调”被明确提出并有 benchmark；我们的“人评校准的音频距离 + 线性度/均匀性”如果只是换成音频，会被看作它的音频版。（次要：SongCraft <a href="https://arxiv.org/abs/2609.16315">https://arxiv.org/abs/2609.16315</a> 是 song 编辑最强对手，但无强度轴。）
+            </li>
+          </ol>
+
+          <h3 id="comp-gaps">仍然明显开放的部分</h3>
+          <ol>
+            <li><strong>Singing / song 的指令连续强度编辑</strong>：保歌词（WER/PER）、保旋律（F0/chroma）、保歌手相似度下，调“风格/情绪/演唱技巧/制作”的强度。没有任何工作（SongCraft 是离散属性替换；AnyEdit 是歌词/内容编辑；TechSinger 是合成端的技巧标签）。</li>
+            <li><strong>文字控制分辨率的心理测量式 benchmark（music/singing/SFX/speech 统一）</strong>：可靠区分档数 K 与 bits、同一个副词的跨歌曲/跨编辑类型一致性、edit→regenerate 边界（身份跌破阈值处）。现有工作只测其中的碎片：E-VOC（speech 副词人评）、SILA/FoleyForge（预设档位）、FreeSliders（尺度饱和）、Beyond Prompted Agreement（ACE-Step 1.5 的离散指令效果）、MMAE/SMEBench（只测是否编辑对）。</li>
+            <li><strong>“大模型蒸馏 + morph → 强度滑杆 student”</strong>：没有发现。YuE2 / ACE-Step 1.5 可当 teacher；Suno / Udio / ElevenLabs 只能黑盒评测（它们已经有 Variance、Audio Influence、condition_strength 等粗粒度旋钮，正好成为“被测对象”）。</li>
+            <li><strong>混音式假平滑的检测与校准</strong>：MusicMorpher 已把 crossfade 作为基线并提出 MPS 指标（有人评验证，62.6–65.2% 一致率），所以“人评校准的平滑度指标”不再完全新；但“把 crossfade 与真正语义插值区分开”的混合检测、以及跨指令类型的强度可比性，仍是空缺。</li>
+            <li><strong>统一的、指令感知的强度 projector</strong>（任意自由指令，一个模型）：音频里目前是逐概念 LoRA（Audio Concept Sliders）、逐属性 steering（语音情绪）或训练无关 knob（FreeSliders、ControlVCI、NSA）。注意 FoleyForge 的 edit-strength 条件是“从输入输出对派生的标量”，没有指令感知的校准。</li>
+          </ol>
+
+          <h3 id="comp-position">推荐定位与必比基线</h3>
+          <p><strong>一句话定位（建议）</strong>：<em>How finely can text control audio edits? A calibrated strength slider for singing and song editing, and the first psychometric benchmark of text-control resolution.</em></p>
+          <p>对论文结构的建议：</p>
+          <ul>
+            <li>第一贡献：benchmark + insight（文字能分几档、跨源是否校准、编辑→重生成边界），横跨 speech / SFX / music / singing，把 E-VOC、SILA 档位、FoleyForge 的档位纳入同一测量框架。</li>
+            <li>第二贡献：面向 singing/song 的强度编辑器（projector + LoRA，teacher 满强度 + morph 中间态 + 过滤；teacher 用 ACE-Step 1.5 / YuE2 / SAO-Instruct），<strong>强调一个模型任意指令、身份约束、可校准</strong>，与 MusicMorpher（per-pair、training-free）形成对照。</li>
+            <li>第三贡献（可选）：音频版“人评校准距离”选择实验 + 混音检测。注意与 MusicMorpher 的 MPS、SoundMorpher 的感知均匀二分搜索、UniSlider 的线性度目标有部分重合，只能作为副产品。</li>
+            <li>环境声只做验证域，并把 FoleyForge 的 edit strength + SILA 档位复现在 SAO-Instruct 上作为 SFX 基线；speech 同理（SEmoEdit、EmoKnob 式 α、Step-Audio-EditX 迭代）。</li>
+          </ul>
+          <p><strong>必比基线清单</strong>：交叉淡化（必须）、SDEdit 强度扫描、ControlVCI φ、FreeSliders（SAO）、MorphFader、SoundMorpher、Smorph、MusicMorpher（无代码，需要按论文复现或联系作者）、FoleyForge 式 edit-strength/CFG（SFX）、Udio Remix Variance / Suno Audio Influence / ElevenLabs condition_strength（黑盒）。</p>
+
+          <h3 id="comp-limits">检索范围与局限</h3>
+          <p>已覆盖：</p>
+          <ul>
+            <li>arXiv API（截至 2026-12-08）约 60 条关键词/类别查询（audio/music/speech/singing × editing / morphing / slider / strength / intensity / steering / benchmark / ICASSP 2027），并逐篇读取摘要与 comment 字段；</li>
+            <li>Semantic Scholar：Kontinuous Kontext 的施引文献 24 篇，全部为图像/视频，<strong>没有音频论文</strong>（MusicMorpher 未上 arXiv，所以搜不到）；</li>
+            <li>OpenReview ICLR 2027：通过公开搜索接口列出相关投稿标题；<strong>OpenReview 页面本身对我们返回 403/验证挑战，没有打开</strong>，因此 ICLR 2027 条目的摘要与评审意见来自镜像站 acceptodds.com（它复制 OpenReview 的摘要和评审），评审均分的量表未核实；</li>
+            <li>GitHub 仓库搜索（audio slider / morphing / singing editing 等）；</li>
+            <li>网页：Suno、Udio、ElevenLabs、Google Lyria RealTime、Adobe、Meta、Sony CSL、ByteDance Seed-Music、Tencent LeVo 2、Alibaba Qwen-Music、MiniMax；NeurIPS 2026 接收列表（未发现相关连续强度音频编辑论文，AnyEdit 为 NeurIPS 2026 接收）。</li>
+          </ul>
+          <p>未覆盖 / 受限：</p>
+          <ul>
+            <li>Google Scholar 未直接访问；ISMIR 2026 / Interspeech 2026 / ICASSP 2027 论文集没有逐一翻，只通过 arXiv 的 comment 字段捕捉（命中：FoleyForge、MusicFlux、SteerSpeech、LARA-Gen 为 ICASSP 2027 在投；Smorph、MuseCPEval 为 ISMIR 2026；MeloDISinger、Bagpiper-Edit 为 Interspeech 2026）；</li>
+            <li>未公开或匿名、尚未上 arXiv 的投稿（ICASSP 2027 大部分、NeurIPS 2027 同行）不可见——<strong>这是最大的残余风险</strong>；</li>
+            <li>一部分条目的“代码是否开源”标为“未核实”，没有逐个打开仓库。</li>
+            <li>公司博客只做了搜索，没有逐家深读；Firefly 与 Seed-Music 的描述依据搜索摘要，已在条目里标注。</li>
+          </ul>
+
+          <h3 id="comp-actions">行动清单，以及对原规划的修正</h3>
+          <p>行动清单：</p>
+          <ol>
+            <li><strong>立刻</strong>：读 MusicMorpher 全文与评审（<a href="https://acceptodds.com/papers/iclr2027-49500">https://acceptodds.com/papers/iclr2027-49500</a>），整理它的弱点作为我们的差异化论据（语义插值有效性缺乏评估、需要 beat 对齐限制了适用面、无 singing、无文字分辨率、无代码）。</li>
+            <li><strong>本周</strong>：复现一个最小的 SFX 探针（SAO-Instruct + 强度 projector），同时用同样数据跑 FreeSliders 与 FoleyForge 式 edit-strength，确认“指令感知 projector”相对它们有可测的提升；没有提升就别在 SFX 上花时间。</li>
+            <li><strong>2 周内</strong>：做文字分辨率的小规模 pilot（1 首歌 × 3 种编辑 × 5 档副词，ACE-Step 1.5 + Udio/Suno 黑盒），看档数是否真的 ≤3；这是 benchmark 站得住的前提。</li>
+            <li><strong>持续监控</strong>（每周一次）：arXiv 搜 “music editing strength / morphing / slider”，关注 Adobe 一组（Flores García、Seetharaman、Nieto、Salamon）、MusicMorpher 作者、FoleyForge 代码发布；ICLR 2027 结果公布后（通常在年初，具体日期未核实）看 MusicMorpher 是否接收/改投。</li>
+            <li><strong>措辞</strong>：全文避免 “first”；引言里主动写 “concurrent MusicMorpher / FoleyForge” 并说明差异，否则审稿人会替我们写。</li>
+          </ol>
+          <p>对既有规划的修正建议：</p>
+          <ul>
+            <li>相关工作表里应加入：<strong>MusicMorpher、E-VOC、SongCraft、UniSlider、Audio Concept Sliders、TADA、LARA-Gen、SEmoEdit/SteerSpeech 等 speech 强度 steering、Stable Audio 3</strong>；风险一节里“同期工作”目前只写了 FoleyForge / FreeSliders / Smorph，应把 MusicMorpher 置于首位。</li>
+            <li>FoleyForge 的“代码是否开源未核实”已核实：<strong>没有官方代码/权重</strong>（只有 demo 页）；它还把 SILA 式文字档位（none→drastic）做成了第二条强度通道，因此规划里“text 档位只是我们才做”的说法需要改。</li>
+            <li>规划里“Kontinuous Kontext 原文的 morph 数据引擎需要过滤”这点，MusicMorpher 已经用来作为论据（“interpolating zero-noise latents is non-smooth”），不能再当作我们的新观察。</li>
+            <li>“ControlVCI (2509.17219)” 经核实：论文题目为 <em>Virtual Consistency for Audio Editing</em>，ControlVCI 是其中带 φ 强度参数的变体。</li>
+          </ul>
+
+          <h3 id="comp-list">逐条清单（52 条）</h3>
+          <p>下表按扫描文件的撞车程度排列（高 3、中 14、低 35）。可按重叠和域筛选，点表头按重叠、名称或域排序。摘要和差异化用扫描原文，不改写。</p>
+          <div class="filters" role="group" aria-label="筛选竞品">
+            <button type="button" data-overlap-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-overlap-filter="高" aria-pressed="false">高</button>
+            <button type="button" data-overlap-filter="中" aria-pressed="false">中</button>
+            <button type="button" data-overlap-filter="低" aria-pressed="false">低</button>
+            <label>
+              <span class="fine">域</span>
+              <select id="domain-filter" aria-label="按域筛选">
+                <option value="all">全部域</option>
+              </select>
+            </label>
+            <label>
+              <span class="fine">搜索</span>
+              <input id="competitor-search" type="search" placeholder="名称、摘要、域" aria-label="搜索竞品" />
+            </label>
+          </div>
+          <p class="fine" id="competitor-count"></p>
+          <div class="comp-list" id="competitor-root">
+            <p class="fine">正在读取 data/competitors.json…</p>
+          </div>
+        </section>
+
+        <section id="backbones">
+          <h2>Backbone 候选</h2>
+          <p class="scroll-hint">窄屏可以横向滚动这张表。算力一列在规划里标的是粗估。</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>模型</th>
+                  <th>开放权重</th>
+                  <th>架构</th>
+                  <th>套用原文的可行性</th>
+                  <th>算力（粗估）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>SAO-Instruct</td>
+                  <td>是（Stability Community License）</td>
+                  <td>SAO DiT，latent diffusion，文本 cross-attn</td>
+                  <td>高：已是编辑器，直接加 projector + LoRA</td>
+                  <td>约 1B，单机 8 卡数天（估计）</td>
+                </tr>
+                <tr>
+                  <td>ACE-Step 1.5</td>
+                  <td>是（MIT）</td>
+                  <td>Qwen LM 规划 + 约 2B DiT（flow matching，25Hz VAE latent，文本 cross-attn）</td>
+                  <td>高：cover/repaint 给满强度编辑；DiT 上加 projector</td>
+                  <td>推理 &lt;4GB；LoRA 训练单卡可起步</td>
+                </tr>
+                <tr>
+                  <td>YuE2-3B</td>
+                  <td>是（CC BY-NC 4.0，学术可用）</td>
+                  <td>AR–NAR Mixture-of-Transformers：ABC 乐谱 + 语义 token（AR）→ 声学 latent（flow matching）→ VAE</td>
+                  <td>中：强度可注入声学 flow 阶段，乐谱保证旋律不变；teacher 价值高</td>
+                  <td>24GB 卡推理；论文自报 3.6 分钟歌 71 秒（4090）</td>
+                </tr>
+                <tr>
+                  <td>YuE（v1）</td>
+                  <td>是</td>
+                  <td>两阶段 AR LM on codec token</td>
+                  <td>低：纯 AR，无 modulation 空间</td>
+                  <td>高</td>
+                </tr>
+                <tr>
+                  <td>Suno v5/v6</td>
+                  <td>否</td>
+                  <td>闭源</td>
+                  <td>不能蒸馏（ToS 禁止）；仅可黑盒评测</td>
+                  <td>手动，付费账户</td>
+                </tr>
+                <tr>
+                  <td>TangoFlux</td>
+                  <td>是（非商用）</td>
+                  <td>FLUX 式 MMDiT + 单流 DiT，文本流 AdaLN</td>
+                  <td>最贴近原文结构，但只是 T2A，需要先训成编辑器</td>
+                  <td>515M，便宜</td>
+                </tr>
+                <tr>
+                  <td>Stable Audio Open 1.0 / Small</td>
+                  <td>是（Community License）</td>
+                  <td>DiT latent diffusion</td>
+                  <td>作为 SAO-Instruct 底座</td>
+                  <td>低</td>
+                </tr>
+                <tr>
+                  <td>AudioLDM 2 / Tango 2</td>
+                  <td>是</td>
+                  <td>U-Net latent diffusion</td>
+                  <td>MorphFader/SoundMorpher 依赖它们，作数据引擎</td>
+                  <td>低</td>
+                </tr>
+                <tr>
+                  <td>MusicGen</td>
+                  <td>是（权重 CC BY-NC）</td>
+                  <td>AR codec token</td>
+                  <td>低：无 modulation 空间；Instruct-MusicGen 基线</td>
+                  <td>中</td>
+                </tr>
+                <tr>
+                  <td>DiffRhythm / DiffRhythm 2</td>
+                  <td>是（DiT Apache-2.0，VAE 继承 SAO 协议）</td>
+                  <td>latent diffusion / block flow matching 整首歌</td>
+                  <td>中：备选 song backbone</td>
+                  <td>中</td>
+                </tr>
+                <tr>
+                  <td>F5-TTS</td>
+                  <td>是（权重 CC BY-NC）</td>
+                  <td>flow-matching DiT，AdaLN 时间步调制</td>
+                  <td>中：语音强度可注入 AdaLN</td>
+                  <td>低</td>
+                </tr>
+                <tr>
+                  <td>CosyVoice 3</td>
+                  <td>是（Apache-2.0）</td>
+                  <td>AR LLM + flow matching 声学</td>
+                  <td>中：注入 flow 阶段</td>
+                  <td>低</td>
+                </tr>
+                <tr>
+                  <td>MaskGCT</td>
+                  <td>是（权重 CC BY-NC）</td>
+                  <td>非自回归 masked generative codec</td>
+                  <td>低-中</td>
+                  <td>中</td>
+                </tr>
+                <tr>
+                  <td>Step-Audio-EditX</td>
+                  <td>是（Apache-2.0）</td>
+                  <td>约 3B LLM 编辑器 + 声学解码</td>
+                  <td>中：speech 满强度 teacher；强度注入需改造</td>
+                  <td>中</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>选择逻辑：有 DiT/flow 阶段（存在 modulation 或 cross-attn 可调制空间）且已有编辑能力的模型优先；纯 AR codec 模型只适合当 teacher 或被评测对象。</p>
+        </section>
+
+        <section id="distill">
+          <h2>“大模型蒸馏 + morphing → benchmark”可行性</h2>
+          <div class="split">
+            <section class="pros">
+              <h3>可行的部分</h3>
+              <ul>
+                <li>ACE-Step 1.5（MIT）和 YuE2（CC BY-NC，学术非商用）可当 teacher 生成满强度编辑；YuE2 的 cover 在乐谱不变的前提下换风格，天然保旋律，是 song 风格编辑的理想端点。</li>
+                <li>这正是原文的数据配方：teacher 满强度编辑 + morph 中间态 + 过滤 → 蒸馏成 student 强度编辑器。</li>
+                <li>benchmark 可以评测所有大模型（含 Suno）只用文字时能表达多少档强度，这对 Suno 只需要黑盒生成，不涉及训练。</li>
+              </ul>
+            </section>
+            <section class="cons">
+              <h3>不可行 / 要小心的部分</h3>
+              <ul>
+                <li>Suno 服务条款（2026-08-10 修订）第 10 条禁止用 Output 训练其他 AI 模型；第 12 条禁止抓取；官方 API 仅为邀请制 beta。不要拿 Suno 输出做训练数据。</li>
+                <li>Suno 与 UMG/Sony 的版权诉讼仍在进行（Warner 已于 2025-11 和解），发布含 Suno 音频的数据集有额外风险；建议只发布评测协议和分数，不发布音频。</li>
+                <li>YuE2 的“超过 Suno v5/v6”是团队自报的 best-of-8 自动评分，尚无第三方听测；我们自己评测时要报告同等采样预算。</li>
+                <li>多个 teacher 的风格偏差会进入 student；需要按 teacher 分层报告结果。</li>
+              </ul>
+            </section>
+          </div>
+          <div class="pipeline" aria-label="数据引擎流程">
+            <article class="node-terminal">
+              <h3>源音频</h3>
+              <p>Jamendo / 生成歌曲 / AudioCaps / LibriTTS-R</p>
+            </article>
+            <p class="pipe-arrow" aria-hidden="true">→</p>
+            <article>
+              <h3>指令生成</h3>
+              <p>音频 LLM + 类别模板</p>
+            </article>
+            <p class="pipe-arrow" aria-hidden="true">→</p>
+            <article>
+              <h3>Teacher 满强度编辑</h3>
+              <p>ACE-Step / YuE2 / SAO-Instruct / Step-Audio-EditX</p>
+            </article>
+            <p class="pipe-arrow" aria-hidden="true">→</p>
+            <article>
+              <h3>中间强度</h3>
+              <p>morph（语义）或 DSP 真值（声学）</p>
+            </article>
+            <p class="pipe-arrow" aria-hidden="true">→</p>
+            <article class="node-decision">
+              <h3>过滤</h3>
+              <p>KL 均匀性、弱编辑、身份保持、混音检测</p>
+            </article>
+            <p class="pipe-arrow">保留 →</p>
+            <article class="node-terminal">
+              <h3>Student 强度编辑器</h3>
+              <p>projector + LoRA</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="question">
+          <h2>如何量化“什么程度的 text 控制是合理的”</h2>
+          <p>建议把它拆成三个可测量的问题，每个都有明确指标：</p>
+          <ol class="static-steps">
+            <li>
+              <h3>控制分辨率（文字能分几档）</h3>
+              <p>对同一源音频和编辑，用 none / slightly / moderately / strongly / extremely 等副词生成，做 ABX 或排序听测，拟合心理测量函数，报告可靠区分的档数 K 与 log2(K) bits；对比 scalar 滑杆的档数。</p>
+            </li>
+            <li>
+              <h3>校准一致性（同一个词是否同一程度）</h3>
+              <p>“slightly more jazzy”在不同歌曲、不同编辑类型下映射到的感知距离方差；方差大说明纯文字不可校准，这正是需要 s 的理由。</p>
+            </li>
+            <li>
+              <h3>合理区间（多大以内还算“编辑”）</h3>
+              <p>沿 s 扫描，记录编辑实现度（CLAP-dir / 分类器）与身份保持（歌词 WER、F0/chroma、歌手 SIM）的 Pareto 曲线，身份跌破阈值处即“编辑→重生成”的边界，按编辑类别报告。</p>
+            </li>
+          </ol>
+          <p>平滑度沿用原文的三角缺口，距离 d 换成经人评校准的音频感知距离：</p>
+          <div class="equation">
+            <p>δsmooth = max<sub>i</sub> [ d(y<sub>i</sub>, y<sub>i+1</sub>) + d(y<sub>i+1</sub>, y<sub>i+2</sub>) − d(y<sub>i</sub>, y<sub>i+2</sub>) ]</p>
+            <p>
+              线性度 |r| = |Pearson( s, d(x, y<sub>s</sub>) )|， 均匀性 KL(
+              <span class="frac"><span>d<sub>i,i+1</sub></span><span>Σ d</span></span>
+              ‖ Uniform )
+            </p>
+          </div>
+          <p>
+            一个值得做的副产品：用小规模听测（例如 20–30 人）挑出与人类“平滑度”判断最一致的音频距离（CLAP、MERT、WavLM、msMel、CDPAM 类），相当于音频版 DreamSim 的选择实验，原文附录也做过类似校准。
+          </p>
+        </section>
+
+        <section id="plan">
+          <h2>分阶段计划</h2>
+          <p class="fine">可追踪的状态在页首「计划清单」。这里保留规划原文的写法。</p>
+          <h3>Phase 1：先做出 morphing 驱动的音频连续编辑模型</h3>
+          <dl class="props">
+            <dt>起步 backbone</dt>
+            <dd>机制验证用 SAO-Instruct；主模型用 ACE-Step 1.5</dd>
+            <dt>起步域</dt>
+            <dd>song（先器乐风格/配器/制作编辑，再加演唱风格与情绪），SFX 只做验证</dd>
+            <dt>首个数据规模目标</dt>
+            <dd>2–5 万条过滤后轨迹，每条 N=6 个强度点</dd>
+            <dt>核心指标</dt>
+            <dd>δsmooth、|r| 线性度、CLAP-dir、FAD/KAD、身份保持（歌词 WER、chroma、F0、歌手 SIM）、混音检测</dd>
+          </dl>
+          <ol class="static-steps">
+            <li>
+              <h3>E0 调制空间探针（第 1–2 周，go/no-go）</h3>
+              <p>复现原文 Fig.5：在 SAO-Instruct、ACE-Step 1.5、TangoFlux 上把文本条件（K/V 投影或 AdaLN 的 scale/shift）乘以 0.5–2.0，看编辑强度是否单调变化且身份保持。哪个模型最“听话”就以它为主。</p>
+            </li>
+            <li>
+              <h3>E1 无训练基线全集</h3>
+              <p>SDEdit 噪声步 t0、CFG 尺度、ControlVCI φ、FreeSliders、MorphFader、latent slerp、波形 crossfade，先把评测管线跑通并得到基线分数。</p>
+            </li>
+            <li>
+              <h3>E2 数据引擎 v1</h3>
+              <p>声学类编辑（混响量、亮度/EQ、变调半音、速度、stem 音量）用 DSP 生成真值强度；语义类编辑（流派、配器、情绪、演唱技巧）用 teacher 满强度 + morph 中间态 + KL 过滤。</p>
+            </li>
+            <li>
+              <h3>E3 训练 projector + LoRA</h3>
+              <p>照搬原文：正弦编码 s + pooled 文本嵌入 → MLP → 文本条件偏移，rank-4 LoRA，10% 丢弃强度条件。</p>
+            </li>
+            <li>
+              <h3>E4 消融</h3>
+              <p>注入位置（text 空间 vs 调制空间）、projector 是否看文本、是否过滤、DSP 真值 vs morph 数据比例、morph 方法选择。</p>
+            </li>
+            <li>
+              <h3>E5 小规模听测</h3>
+              <p>平滑度、真实感、编辑能力、总体，四维成对比较，对齐原文的用户研究协议。</p>
+            </li>
+          </ol>
+
+          <h3>Phase 2：跨大模型的 benchmark（含蒸馏问题）</h3>
+          <ul>
+            <li>被评测对象：Suno v5/v6（手动、小样本）、YuE2、ACE-Step 1.5、SAO-Instruct、Step-Audio-EditX、AnyEdit（若可用），以及我们的 student。</li>
+            <li>协议 A（纯文字）：每个编辑配 5 档副词，测控制分辨率、校准一致性、合理区间。</li>
+            <li>协议 B（有滑杆的系统）：同一指标在连续 s 上测，展示 scalar 相对文字多出的分辨率。</li>
+            <li>蒸馏实验：只用 ACE-Step teacher、只用 YuE2 teacher、两者混合，比较 student 的平滑度与质量，回答“蒸馏 + morph 是否比 teacher 本身的文字控制更细”。</li>
+            <li>数据集：AudioCaps / WavCaps / Clotho（SFX）、MusicCaps / Song Describer / MTG-Jamendo（音乐）、GTSinger / Opencpop / M4Singer（歌声）、LibriTTS-R / ESD / EARS（语音）。注意各自协议，Emilia 等非商用数据只做研究。</li>
+          </ul>
+
+          <h3>Phase 3：故事与论文定位</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>方案</th>
+                  <th>候选标题</th>
+                  <th>核心贡献</th>
+                  <th>建议</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="is-emphasis">
+                  <td>A：方法 + 分析（主推）</td>
+                  <td>How Much Can Words Say? Continuous Edit Strength for Speech, Sound and Song</td>
+                  <td>1) 跨三域的连续强度编辑器；2) 文字控制分辨率的量化与听测；3) 音频平滑度指标的人评校准</td>
+                  <td>首选，Main Track</td>
+                </tr>
+                <tr>
+                  <td>B：Benchmark 为主</td>
+                  <td>SliderBench-Audio: Measuring the Control Resolution of Text in Audio Editing</td>
+                  <td>benchmark + 大模型评测 + 蒸馏 student 作参考实现</td>
+                  <td>若 Phase 1 效果一般，转 Datasets &amp; Benchmarks Track</td>
+                </tr>
+                <tr>
+                  <td>C：机理发现</td>
+                  <td>Edit Intensity Lives in the Conditioning Space of Audio Diffusion Models</td>
+                  <td>证明强度编码在文本调制空间，跨架构（cross-attn DiT / MMDiT / AR+flow）成立</td>
+                  <td>可作为 A 的一节，不建议单独投</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="timeline">
+          <h2>时间线（倒排到 NeurIPS 2027）</h2>
+          <div class="callout callout-info">
+            <p>
+              NeurIPS 2027 的官方 CFP 和截止日期尚未公布（官方只确认会在欧洲举办）。第三方根据往年推算约为 2027-05-21 AoE，摘要截止通常提前约一周。下表按 5 月中旬倒排，时间均为伦敦时间。
+            </p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>周次</th>
+                  <th>日期</th>
+                  <th>里程碑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>W1–2</td>
+                  <td>12/08 – 12/21</td>
+                  <td>E0 调制探针 + 评测管线；确定主 backbone</td>
+                </tr>
+                <tr>
+                  <td>W3–6</td>
+                  <td>12/22 – 01/18</td>
+                  <td>E1 基线全集；E2 数据引擎 v1（song 器乐 + DSP 真值）</td>
+                </tr>
+                <tr>
+                  <td>W7–10</td>
+                  <td>01/19 – 02/15</td>
+                  <td>E3 训练 + E4 消融；第一轮内部听测</td>
+                </tr>
+                <tr>
+                  <td>W11–14</td>
+                  <td>02/16 – 03/15</td>
+                  <td>扩展到 singing 与 speech；benchmark 协议定稿；Suno/YuE2 评测样本生成</td>
+                </tr>
+                <tr>
+                  <td>W15–18</td>
+                  <td>03/16 – 04/12</td>
+                  <td>大规模听测（控制分辨率、平滑度）；最终数字</td>
+                </tr>
+                <tr>
+                  <td>W19–22</td>
+                  <td>04/13 – 05/10</td>
+                  <td>写作、demo 页、代码与 benchmark 整理</td>
+                </tr>
+                <tr>
+                  <td>缓冲</td>
+                  <td>05/11 – 截止日</td>
+                  <td>摘要提交、补实验、润色</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="fine">周次日期按规划原文照录，没有补写年份。官方截止日仍待公布。</p>
+        </section>
+
+        <section id="risks">
+          <h2>风险</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>风险</th>
+                  <th>可能性</th>
+                  <th>应对</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>同期工作抢先（FoleyForge 已做 SFX 强度；FreeSliders、Smorph）</td>
+                  <td><span class="tag tag-danger">高</span></td>
+                  <td>主打 song/singing + 跨域 + 文字控制分辨率分析，SFX 仅作验证域</td>
+                </tr>
+                <tr>
+                  <td>morph 中间态在音乐里不可信（节奏错位、歌词糊掉）</td>
+                  <td><span class="tag tag-danger">高</span></td>
+                  <td>DSP 真值优先；用 Smorph 式结构锚定；严格的歌词 WER 与 chroma 过滤</td>
+                </tr>
+                <tr>
+                  <td>音频缺少公认的 DreamSim 类感知距离</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>做小规模人评校准实验，并把它写成贡献</td>
+                </tr>
+                <tr>
+                  <td>crossfade 假平滑骗过指标</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>混音检测指标 + crossfade 必比基线</td>
+                </tr>
+                <tr>
+                  <td>许可证（Suno ToS、YuE2 NC、SAO Community License、Emilia NC）</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>Suno 只评测不训练；发布权重时注明非商用</td>
+                </tr>
+                <tr>
+                  <td>被审稿人看作“把图像论文搬到音频”</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>把控制分辨率、校准一致性、合理区间作为独立科学贡献</td>
+                </tr>
+                <tr>
+                  <td>听测成本与时间</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>1 月就设计好协议，3 月集中做；在线听测加耳机筛查</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="prompt">
+          <h2>实验 prompt（可复制）</h2>
+          <div class="prompt-bar">
+            <p class="fine">全文如下，可直接复制。没有改写规划里的措辞。</p>
+            <button type="button" id="copy-prompt">复制 prompt</button>
+          </div>
+          <pre class="prompt" id="prompt-text">【项目】Audio Kontinuum：面向 speech / 环境声 / song 的连续强度指令编辑（目标 NeurIPS 2027）
+
+【动机】文字指令只能说“改什么”，说不清“改多少”。图像领域的 Kontinuous Kontext (arXiv 2510.08532) 证明：在 instruction 编辑模型的文本调制空间里注入一个标量强度 s∈[0,1]，配合 morphing 生成的中间强度数据，可以得到平滑、单调、保身份的连续编辑。我们要回答：(1) 这一机制能否迁移到音频（尤其歌声/歌曲）；(2) 纯文字到底能控制到多细，什么程度的文字控制是合理的。
+
+【方法】
+1. Base editor：SAO-Instruct（机制验证）→ ACE-Step 1.5（主模型，song）→ 扩展到 singing 与 speech（CosyVoice 3 / F5-TTS / Step-Audio-EditX）。
+2. 数据引擎（teacher 蒸馏 + morphing）：
+   a. 源音频 + 音频 LLM 按类别生成编辑指令（风格/流派、配器、情绪、制作效果、演唱技巧、语音情绪/语速/音色）。
+   b. Teacher 生成满强度编辑：ACE-Step cover/repaint、YuE2 cover（乐谱不变）、SAO-Instruct、Step-Audio-EditX。不使用 Suno 输出训练（ToS 禁止）。
+   c. 中间强度 s_i=i/6：声学类编辑用 DSP 真值；语义类编辑用 morph（MorphFader / ComposableART velocity 加权 / Smorph / latent slerp）。
+   d. 过滤：相邻感知距离相对均匀分布的 KL 阈值；弱编辑；身份保持（歌词 WER、chroma、F0、说话人/歌手 SIM）；混音检测（排除“两段叠加”式中间态）。
+3. 模型：strength projector（s 正弦编码 + pooled 指令嵌入 → MLP → 文本条件的 scale/shift 偏移）+ rank-4 LoRA，flow matching loss，10% 丢弃强度条件。
+
+【第一个实验（go/no-go）】在 SAO-Instruct、ACE-Step 1.5、TangoFlux 上，把文本条件（cross-attn K/V 或 AdaLN scale/shift）乘以 0.5–2.0，检查编辑强度是否单调变化、身份是否保持。
+
+【基线】SDEdit 噪声步、CFG 尺度、ControlVCI φ、FreeSliders、MorphFader、SoundMorpher、latent slerp、波形 crossfade、EmoKnob（speech）、RLScale-LoRA / activation steering（music）、FoleyForge（SFX，若可得）。
+
+【指标】δsmooth（三角缺口，音频感知距离经人评校准）、|r| 线性度、CLAP-dir、FAD/KAD、Audiobox Aesthetics、身份保持（WER / SIM / F0 / chroma）、混音检测、四维成对听测。
+
+【Benchmark：文字控制分辨率】对 Suno（仅黑盒评测）、YuE2、ACE-Step、SAO-Instruct、Step-Audio-EditX 与我们的模型：
+- 控制分辨率：5 档副词能被听众可靠区分的档数（心理测量函数，bits）；
+- 校准一致性：同一副词在不同素材/编辑类型下的感知强度方差；
+- 合理区间：编辑实现度 vs 身份保持的 Pareto 曲线，身份跌破阈值处即“编辑→重生成”边界。
+
+【预期贡献】跨三域的连续强度音频编辑器；首个量化“文字能控制多细”的音频 benchmark；音频平滑度指标的人评校准。
+
+【时间】E0 两周内完成；Phase 1 到 2 月中；benchmark 与听测到 4 月中；5 月中投稿（官方截止日待公布）。</pre>
+        </section>
+
+        <section id="refs">
+          <h2>参考链接</h2>
+          <ul class="ref-grid">
+            <li><a href="https://arxiv.org/abs/2510.08532"><strong>Kontinuous Kontext（源论文）</strong><span>arXiv 2510.08532</span></a></li>
+            <li><a href="https://arxiv.org/abs/2611.08695"><strong>FoleyForge：可控 rectified-flow SFX 编辑</strong><span>arXiv 2611.08695</span></a></li>
+            <li><a href="https://arxiv.org/abs/2510.22795"><strong>SAO-Instruct：自由指令音频编辑</strong><span>arXiv 2510.22795</span></a></li>
+            <li><a href="https://arxiv.org/abs/2408.07260"><strong>MorphFader</strong><span>arXiv 2408.07260</span></a></li>
+            <li><a href="https://arxiv.org/abs/2410.02144"><strong>SoundMorpher</strong><span>arXiv 2410.02144</span></a></li>
+            <li><a href="https://arxiv.org/abs/2610.06478"><strong>Smorph：可演奏的声音 morph</strong><span>arXiv 2610.06478</span></a></li>
+            <li><a href="https://arxiv.org/abs/2511.00103"><strong>FreeSliders：跨模态训练免费 sliders</strong><span>arXiv 2511.00103</span></a></li>
+            <li><a href="https://arxiv.org/abs/2509.17219"><strong>Virtual Consistency / ControlVCI</strong><span>arXiv 2509.17219</span></a></li>
+            <li><a href="https://fugatto.github.io/"><strong>Fugatto 1 / ComposableART</strong><span>ICLR 2025</span></a></li>
+            <li><a href="https://arxiv.org/abs/2606.07229"><strong>MMAE：多任务音频编辑 benchmark</strong><span>arXiv 2606.07229</span></a></li>
+            <li><a href="https://arxiv.org/abs/2610.15665"><strong>AnyEdit：语音与歌声编辑</strong><span>arXiv 2610.15665</span></a></li>
+            <li><a href="https://arxiv.org/abs/2505.16076"><strong>AudioMorphix</strong><span>arXiv 2505.16076</span></a></li>
+            <li><a href="https://proceedings.mlr.press/v235/manor24a.html"><strong>ZETA：DDPM 反演零样本音频编辑</strong><span>ICML 2024</span></a></li>
+            <li><a href="https://arxiv.org/abs/2402.06178"><strong>MusicMagus</strong><span>arXiv 2402.06178</span></a></li>
+            <li><a href="https://arxiv.org/abs/2405.18386"><strong>Instruct-MusicGen</strong><span>arXiv 2405.18386</span></a></li>
+            <li><a href="https://arxiv.org/abs/2506.10225"><strong>Genre steering</strong><span>arXiv 2506.10225</span></a></li>
+            <li><a href="https://dlnext.acm.org/doi/10.1145/3746027.3754970"><strong>RLScale-LoRA</strong><span>ACM MM 2025</span></a></li>
+            <li><a href="https://aclanthology.org/2024.emnlp-main.466/"><strong>EmoKnob</strong><span>EMNLP 2024</span></a></li>
+            <li><a href="https://github.com/stepfun-ai/Step-Audio-EditX"><strong>Step-Audio-EditX</strong><span>GitHub</span></a></li>
+            <li><a href="https://github.com/multimodal-art-projection/YuE"><strong>YuE / YuE2 仓库</strong><span>GitHub</span></a></li>
+            <li><a href="https://huggingface.co/m-a-p/YuE2-3B"><strong>YuE2-3B 模型卡</strong><span>Hugging Face</span></a></li>
+            <li><a href="https://arxiv.org/abs/2602.00744"><strong>ACE-Step 1.5</strong><span>arXiv 2602.00744</span></a></li>
+            <li><a href="https://tangoflux.github.io/"><strong>TangoFlux</strong><span>Project page</span></a></li>
+            <li><a href="https://github.com/ASLP-lab/DiffRhythm"><strong>DiffRhythm</strong><span>GitHub</span></a></li>
+            <li><a href="https://suno.com/terms"><strong>Suno 服务条款（第 10、12 条）</strong><span>suno.com</span></a></li>
+            <li><a href="https://www.reuters.com/legal/litigation/warner-music-group-settles-copyright-case-with-suno-licensed-ai-music-2025-11-25/"><strong>Warner–Suno 和解</strong><span>Reuters</span></a></li>
+            <li><a href="https://neurips.cc/Conferences/FutureMeetings"><strong>NeurIPS 未来会议</strong><span>neurips.cc</span></a></li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Audio Kontinuum · 研究计划页。正文转写自内部规划，数字、未核实项和不确定表述保持原样，没有另补文献。</p>
+        <p>更新进度改 <code>data/plan.json</code>，更新竞品改 <code>data/competitors.json</code>。说明见仓库 README。</p>
+      </div>
+    </footer>
+    <script src="assets/site.js"></script>
+  </body>
+</html>
