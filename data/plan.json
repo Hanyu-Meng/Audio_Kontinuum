@@ -1,0 +1,111 @@
+{
+  "lastUpdated": "2026-12-08",
+  "note": "进度只改这个文件。status 只能是 todo（未开始）、doing（进行中）或 done（已完成）。不要写入规划原文没有的实验结果。lastUpdated 用 YYYY-MM-DD，页面上的「最后更新」取本文件与 data/competitors.json 中较新的日期。",
+  "phases": [
+    {
+      "id": "phase-1",
+      "title": "Phase 1：先做出 morphing 驱动的音频连续编辑模型",
+      "summary": "起步 backbone：机制验证用 SAO-Instruct；主模型用 ACE-Step 1.5。起步域：song（先器乐风格/配器/制作编辑，再加演唱风格与情绪），SFX 只做验证。首个数据规模目标：2–5 万条过滤后轨迹，每条 N=6 个强度点。核心指标：δsmooth、|r| 线性度、CLAP-dir、FAD/KAD、身份保持（歌词 WER、chroma、F0、歌手 SIM）、混音检测。",
+      "items": [
+        {
+          "id": "p1-e0",
+          "title": "E0 调制空间探针（第 1–2 周，go/no-go）",
+          "detail": "复现原文 Fig.5：在 SAO-Instruct、ACE-Step 1.5、TangoFlux 上把文本条件（K/V 投影或 AdaLN 的 scale/shift）乘以 0.5–2.0，看编辑强度是否单调变化且身份保持。哪个模型最“听话”就以它为主。",
+          "status": "todo"
+        },
+        {
+          "id": "p1-e1",
+          "title": "E1 无训练基线全集",
+          "detail": "SDEdit 噪声步 t0、CFG 尺度、ControlVCI φ、FreeSliders、MorphFader、latent slerp、波形 crossfade，先把评测管线跑通并得到基线分数。",
+          "status": "todo"
+        },
+        {
+          "id": "p1-e2",
+          "title": "E2 数据引擎 v1",
+          "detail": "声学类编辑（混响量、亮度/EQ、变调半音、速度、stem 音量）用 DSP 生成真值强度；语义类编辑（流派、配器、情绪、演唱技巧）用 teacher 满强度 + morph 中间态 + KL 过滤。",
+          "status": "todo"
+        },
+        {
+          "id": "p1-e3",
+          "title": "E3 训练 projector + LoRA",
+          "detail": "照搬原文：正弦编码 s + pooled 文本嵌入 → MLP → 文本条件偏移，rank-4 LoRA，10% 丢弃强度条件。",
+          "status": "todo"
+        },
+        {
+          "id": "p1-e4",
+          "title": "E4 消融",
+          "detail": "注入位置（text 空间 vs 调制空间）、projector 是否看文本、是否过滤、DSP 真值 vs morph 数据比例、morph 方法选择。",
+          "status": "todo"
+        },
+        {
+          "id": "p1-e5",
+          "title": "E5 小规模听测",
+          "detail": "平滑度、真实感、编辑能力、总体，四维成对比较，对齐原文的用户研究协议。",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "title": "Phase 2：跨大模型的 benchmark（含蒸馏问题）",
+      "summary": "五条对应规划原文的 Phase 2：被评测对象、协议 A、协议 B、蒸馏实验，以及数据集与使用协议。",
+      "items": [
+        {
+          "id": "p2-systems",
+          "title": "被评测对象",
+          "detail": "Suno v5/v6（手动、小样本）、YuE2、ACE-Step 1.5、SAO-Instruct、Step-Audio-EditX、AnyEdit（若可用），以及我们的 student。",
+          "status": "todo"
+        },
+        {
+          "id": "p2-protocol-a",
+          "title": "协议 A（纯文字）",
+          "detail": "每个编辑配 5 档副词，测控制分辨率、校准一致性、合理区间。",
+          "status": "todo"
+        },
+        {
+          "id": "p2-protocol-b",
+          "title": "协议 B（有滑杆的系统）",
+          "detail": "同一指标在连续 s 上测，展示 scalar 相对文字多出的分辨率。",
+          "status": "todo"
+        },
+        {
+          "id": "p2-distill",
+          "title": "蒸馏实验",
+          "detail": "只用 ACE-Step teacher、只用 YuE2 teacher、两者混合，比较 student 的平滑度与质量，回答“蒸馏 + morph 是否比 teacher 本身的文字控制更细”。",
+          "status": "todo"
+        },
+        {
+          "id": "p2-data",
+          "title": "数据集与使用协议",
+          "detail": "AudioCaps / WavCaps / Clotho（SFX）、MusicCaps / Song Describer / MTG-Jamendo（音乐）、GTSinger / Opencpop / M4Singer（歌声）、LibriTTS-R / ESD / EARS（语音）。注意各自协议，Emilia 等非商用数据只做研究。",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "phase-3",
+      "title": "Phase 3：故事与论文定位",
+      "summary": "三项是论文定位方案，不是都要做完的实验。建议以 A 为首选（Main Track）；若 Phase 1 效果一般，转方案 B（Datasets & Benchmarks Track）；方案 C 可作为 A 的一节，不建议单独投。",
+      "items": [
+        {
+          "id": "p3-a",
+          "title": "方案 A：方法 + 分析（主推）",
+          "detail": "候选标题：How Much Can Words Say? Continuous Edit Strength for Speech, Sound and Song。核心贡献：1) 跨三域的连续强度编辑器；2) 文字控制分辨率的量化与听测；3) 音频平滑度指标的人评校准。建议：首选，Main Track。",
+          "status": "todo"
+        },
+        {
+          "id": "p3-b",
+          "title": "方案 B：Benchmark 为主",
+          "detail": "候选标题：SliderBench-Audio: Measuring the Control Resolution of Text in Audio Editing。核心贡献：benchmark + 大模型评测 + 蒸馏 student 作参考实现。建议：若 Phase 1 效果一般，转 Datasets & Benchmarks Track。",
+          "status": "todo"
+        },
+        {
+          "id": "p3-c",
+          "title": "方案 C：机理发现",
+          "detail": "候选标题：Edit Intensity Lives in the Conditioning Space of Audio Diffusion Models。核心贡献：证明强度编码在文本调制空间，跨架构（cross-attn DiT / MMDiT / AR+flow）成立。建议：可作为 A 的一节，不建议单独投。",
+          "status": "todo"
+        }
+      ]
+    }
+  ]
+}
