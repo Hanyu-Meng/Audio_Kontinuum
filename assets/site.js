@@ -6,9 +6,17 @@
   };
 
   var OVERLAP = {
-    high: { label: "高 · high", rank: 0, className: "ov-high" },
-    medium: { label: "中 · medium", rank: 1, className: "ov-medium" },
-    low: { label: "低 · low", rank: 2, className: "ov-low" }
+    high: { label: "高", token: "high", rank: 0, className: "ov-high" },
+    medium: { label: "中", token: "medium", rank: 1, className: "ov-medium" },
+    low: { label: "低", token: "low", rank: 2, className: "ov-low" }
+  };
+  var OVERLAP_ALIAS = {
+    "高": "high",
+    "中": "medium",
+    "低": "low",
+    high: "high",
+    medium: "medium",
+    low: "low"
   };
 
   var planState = null;
@@ -17,6 +25,7 @@
   var compOverlap = "all";
   var compDomain = "all";
   var compQuery = "";
+  var compSort = { key: "source", dir: 1 };
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -194,73 +203,120 @@
     });
   }
 
+  function overlapKey(value) {
+    return OVERLAP_ALIAS[value] || "";
+  }
+
+  function sortMark(key) {
+    if (compSort.key !== key) return "none";
+    return compSort.dir < 0 ? "descending" : "ascending";
+  }
+
+  function sortCompetitors(items) {
+    var indexed = items.map(function (item, index) {
+      return { item: item, index: index };
+    });
+    if (compSort.key === "source") {
+      return indexed.map(function (row) {
+        return row.item;
+      });
+    }
+    indexed.sort(function (a, b) {
+      var cmp = 0;
+      if (compSort.key === "overlap") {
+        var ra = (OVERLAP[overlapKey(a.item.overlap)] || { rank: 9 }).rank;
+        var rb = (OVERLAP[overlapKey(b.item.overlap)] || { rank: 9 }).rank;
+        cmp = ra - rb;
+      } else {
+        cmp = String(a.item[compSort.key] || "").localeCompare(String(b.item[compSort.key] || ""), "zh");
+      }
+      if (cmp === 0) cmp = a.index - b.index;
+      return cmp * compSort.dir;
+    });
+    return indexed.map(function (row) {
+      return row.item;
+    });
+  }
+
+  function sortButton(key, label) {
+    return (
+      '<button type="button" class="sort-btn" data-sort="' +
+      key +
+      '" aria-sort="' +
+      sortMark(key) +
+      '">' +
+      label +
+      "</button>"
+    );
+  }
+
   function renderCompetitors() {
     var root = document.getElementById("competitor-root");
     var count = document.getElementById("competitor-count");
     if (!root || !compState) return;
-    var items = (compState.competitors || []).slice().sort(function (a, b) {
-      var ra = (OVERLAP[a.overlap] || { rank: 9 }).rank;
-      var rb = (OVERLAP[b.overlap] || { rank: 9 }).rank;
-      if (ra !== rb) return ra - rb;
-      return String(a.name || "").localeCompare(String(b.name || ""), "zh");
-    });
+    var items = compState.competitors || [];
     var query = compQuery.trim().toLowerCase();
     var visible = items.filter(function (item) {
-      if (compOverlap !== "all" && item.overlap !== compOverlap) return false;
+      if (compOverlap !== "all" && overlapKey(item.overlap) !== overlapKey(compOverlap)) return false;
       if (compDomain !== "all" && item.domain !== compDomain) return false;
       if (!query) return true;
-      var hay = [item.name, item.org, item.domain, item.summary, item.differentiation, item.date]
+      var hay = [item.name, item.org, item.domain, item.summary, item.differentiation, item.date, item.code]
         .join("\n")
         .toLowerCase();
       return hay.indexOf(query) !== -1;
     });
+    visible = sortCompetitors(visible);
     if (count) {
-      count.textContent = "显示 " + visible.length + " / " + items.length + " 条。全部来自规划原文，没有另补文献。";
+      count.textContent =
+        "显示 " +
+        visible.length +
+        " / " +
+        items.length +
+        " 条。顺序默认按扫描文件（撞车程度）。表头可按重叠、名称、域排序。";
     }
     if (!visible.length) {
-      root.innerHTML = "<p class=\"empty\">当前筛选下没有竞品。</p>";
+      root.innerHTML = '<p class="empty">当前筛选下没有竞品。</p>';
       return;
     }
-    root.innerHTML = visible
+    var rows = visible
       .map(function (item) {
-        var overlap = OVERLAP[item.overlap];
-        var badge = overlap
-          ? '<span class="ov ' + overlap.className + '">重叠 ' + overlap.label + "</span>"
-          : '<span class="ov">重叠无法识别</span>';
-        var basis = String(item.overlapBasis || "").trim();
+        var known = OVERLAP[overlapKey(item.overlap)];
+        var badge = known
+          ? '<span class="ov ' + known.className + '">' + known.label + " · " + known.token + "</span>"
+          : '<span class="ov">' + esc(item.overlap || "未标") + "</span>";
         return (
-          "<article class=\"comp\" id=\"c-" +
-          esc(item.id || "") +
-          "\"><div class=\"comp-top\"><h3>" +
-          esc(item.name || "未命名") +
-          "</h3>" +
+          "<tr><td>" +
           badge +
-          "</div><dl class=\"meta\">" +
-          "<div><dt>机构 / org</dt><dd>" +
+          "</td><td>" +
+          esc(item.name || "") +
+          "</td><td>" +
+          esc(item.domain || "") +
+          "</td><td>" +
+          esc(item.date || "") +
+          '</td></tr><tr class="comp-detail"><td colspan="4"><p><span class="label">机构</span>' +
           field(item.org) +
-          "</dd></div>" +
-          "<div><dt>时间 / date</dt><dd>" +
-          field(item.date) +
-          "</dd></div>" +
-          "<div><dt>域 / domain</dt><dd>" +
-          field(item.domain) +
-          "</dd></div>" +
-          "<div><dt>链接 / link</dt><dd>" +
+          '</p><p><span class="label">链接</span>' +
           field(item.link) +
-          "</dd></div>" +
-          "<div><dt>代码 / code</dt><dd>" +
+          '</p><p><span class="label">代码</span>' +
           field(item.code) +
-          "</dd></div>" +
-          "</dl><p><span class=\"label\">摘要</span>" +
+          '</p><p><span class="label">摘要</span>' +
           field(item.summary) +
-          "</p><p><span class=\"label\">差异 / differentiation</span>" +
+          '</p><p><span class="label">差异</span>' +
           field(item.differentiation) +
-          "</p>" +
-          (basis ? "<p class=\"basis\"><span class=\"label\">归类依据</span>" + esc(basis) + "</p>" : "") +
-          "</article>"
+          "</p></td></tr>"
         );
       })
       .join("");
+    root.innerHTML =
+      '<div class="table-wrap"><table class="comp-table"><thead><tr><th>' +
+      sortButton("overlap", "重叠") +
+      "</th><th>" +
+      sortButton("name", "名称") +
+      "</th><th>" +
+      sortButton("domain", "域") +
+      "</th><th>时间</th></tr></thead><tbody>" +
+      rows +
+      "</tbody></table></div>";
   }
 
   function fillDomains() {
@@ -300,6 +356,20 @@
     if (search) {
       search.addEventListener("input", function () {
         compQuery = search.value;
+        renderCompetitors();
+      });
+    }
+    var root = document.getElementById("competitor-root");
+    if (root) {
+      root.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-sort]");
+        if (!button) return;
+        var key = button.getAttribute("data-sort");
+        if (compSort.key === key) compSort.dir = -compSort.dir;
+        else {
+          compSort.key = key;
+          compSort.dir = 1;
+        }
         renderCompetitors();
       });
     }
@@ -396,7 +466,10 @@
       })
     ]).then(function (pair) {
       planState = pair[0];
-      compState = pair[1];
+      compState = Array.isArray(pair[1]) ? { lastUpdated: "", competitors: pair[1] } : pair[1];
+      if (compState && !compState.competitors && Array.isArray(compState.items)) {
+        compState.competitors = compState.items;
+      }
       renderUpdated(planState, compState);
       renderPlan();
       fillDomains();

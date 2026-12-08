@@ -368,36 +368,196 @@
 
         <section id="competitors">
           <h2>竞品与撞车风险 / Competitor &amp; overlap</h2>
-          <div class="comp-intro">
-            <p>
-              本表只列入规划原文已经点名、且被当作外部工作来对照的条目。FoleyForge 在原文中称为最直接的竞品；FoleyForge、FreeSliders 的音频部分与 Smorph 被并列为最大的同期风险。SAO-Instruct、ACE-Step 1.5、YuE2 以及 Backbone 表里的其他模型是计划要用的底座或 teacher，不放进本表。更完整的竞品列表会在后续写进 <code>data/competitors.json</code>。
-            </p>
-            <p>
-              机构、日期、代码、链接凡原文没有写明的，字段留空，页面显示“未在规划原文中说明”，不另查文献补全。同一行用斜线并列、原文又没有逐一对应的做法，这里保持“未逐一对应”的说法。overlap 的高/中/低是按原文措辞做的归类，不是新的实验结论；依据写在每条的 overlapBasis 里，改归类只改 JSON。
-            </p>
-            <ul class="legend">
-              <li><strong>high</strong>：原文称为最直接竞品，或点名列入最大同期风险。</li>
-              <li><strong>medium</strong>：原文当作强度相关基线（推理时 knob、逐属性强度或 speech 强度基线），但没有写成最直接竞品。</li>
-              <li><strong>low</strong>：数据引擎、无连续强度的经典编辑基线、不测强度的 benchmark，或只作黑盒评测的系统。</li>
-            </ul>
-            <div class="filters" role="group" aria-label="筛选竞品">
-              <button type="button" data-overlap-filter="all" aria-pressed="true">全部重叠</button>
-              <button type="button" data-overlap-filter="high" aria-pressed="false">高 · high</button>
-              <button type="button" data-overlap-filter="medium" aria-pressed="false">中 · medium</button>
-              <button type="button" data-overlap-filter="low" aria-pressed="false">低 · low</button>
-              <label>
-                <span class="fine">域</span>
-                <select id="domain-filter" aria-label="按域筛选">
-                  <option value="all">全部域</option>
-                </select>
-              </label>
-              <label>
-                <span class="fine">搜索</span>
-                <input id="competitor-search" type="search" placeholder="名称、摘要、域" aria-label="搜索竞品" />
-              </label>
-            </div>
-            <p class="fine" id="competitor-count"></p>
+          <p>
+            以下取自 2026-12-08（Europe/London）的竞品扫描。结构化条目共 52 条，在 <code>data/competitors.json</code>，字段为 name、link、org、date、domain、summary、code、overlap（高 / 中 / 低）、differentiation。扫描文件之外没有另补条目。上文「相关工作与空白」仍是原规划的写法；本节末尾单列对那份规划的修正建议。
+          </p>
+          <ul class="section-nav">
+            <li><a href="#comp-verdict">结论</a></li>
+            <li><a href="#comp-matrix">撞车矩阵</a></li>
+            <li><a href="#comp-top5">最危险的 5 个</a></li>
+            <li><a href="#comp-gaps">仍然开放</a></li>
+            <li><a href="#comp-position">推荐定位与必比基线</a></li>
+            <li><a href="#comp-limits">检索局限</a></li>
+            <li><a href="#comp-actions">行动与修正</a></li>
+            <li><a href="#comp-list">52 条清单</a></li>
+          </ul>
+
+          <h3 id="comp-verdict">结论（先看这里）</h3>
+          <div class="callout callout-warn">
+            <p class="callout-lead">总体撞车风险：高</p>
+            <p>但“高”集中在“方法叙事”上，不在整个想法上。</p>
           </div>
+          <ul>
+            <li><strong>“把 Kontinuous Kontext 搬到音乐，并认为 morphing 是上游瓶颈”这条叙事已经被 ICLR 2027 在投论文 MusicMorpher 占了。</strong>它的摘要第一句就是 “Continuous-strength instruction editing …”，并点名 Kontinuous Kontext、FreeMorph。这是目前发现的最危险对手（评审均分偏低，但它公开挂在 OpenReview 上，审稿人有可能已经知道它）。</li>
+            <li><strong>环境声/SFX 上的“可训练的连续 edit strength + 文字强度档位”已被 FoleyForge（Adobe，ICASSP 2027）占了。</strong>我们不可能在 SFX 上再当第一。</li>
+            <li><strong>speech 上的“文字能控制到多细”已有 E-VOC（ICASSP 2026）做了人评</strong>，speech 上的连续情绪强度 steering 也已有一批工作（SEmoEdit、SteerSpeech、Emo-LiPO 等）。</li>
+            <li><strong>仍然明显空白（没有搜到任何工作）</strong>：①singing / song 的“保歌词、保旋律、保歌手”的指令连续强度编辑；②跨 speech / SFX / music / singing 的“文字控制分辨率”心理测量式 benchmark（可靠区分档数 K、同一个词的跨源一致性、edit→regenerate 边界）；③“大模型 teacher + morph 中间态 → 带强度的 student”这条蒸馏路径（音频里没有）；④对音频“混音式假平滑”的专门检测与校准的感知线性滑杆（图像里 UniSlider 做了线性化，但音频没有）。</li>
+          </ul>
+          <p><strong>建议定位</strong>：不要写成 “first to bring continuous-strength editing to audio”（MusicMorpher / FoleyForge 都在前面）。改写成 <strong>“用文字控制音频编辑的强度，到底能多细？”——一个测量问题 + 面向 singing/song 的可校准强度编辑器</strong>；方法是第二贡献，benchmark 与 insight 是第一贡献。</p>
+
+          <h3 id="comp-matrix">按子方向的撞车矩阵</h3>
+          <p class="scroll-hint">窄屏可以横向滚动。</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>子方向</th>
+                  <th>撞车风险</th>
+                  <th>最危险的工作</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Music 整曲：morph 驱动的连续强度指令编辑</td>
+                  <td><span class="tag tag-danger">高</span></td>
+                  <td>MusicMorpher（ICLR 2027 在投）、Smorph、Mix2Morph</td>
+                  <td>叙事与数据引擎思路已被占；差异在“训练出的 projector 学生”和 singing</td>
+                </tr>
+                <tr>
+                  <td>SFX / 环境声：连续 edit strength + 文字档位</td>
+                  <td><span class="tag tag-danger">高</span></td>
+                  <td>FoleyForge（Adobe）、FreeSliders、Audio Concept Sliders</td>
+                  <td>建议只作验证域</td>
+                </tr>
+                <tr>
+                  <td>Speech：连续情绪/属性强度</td>
+                  <td><span class="tag tag-warn">中</span></td>
+                  <td>SEmoEdit、SteerSpeech、ProbeCRC、Emo-LiPO</td>
+                  <td>都是单属性、逐属性训练或训练无关，没有统一指令强度</td>
+                </tr>
+                <tr>
+                  <td>Speech：text 控制分辨率评测</td>
+                  <td><span class="tag tag-danger">高（仅此子问题）</span></td>
+                  <td>E-VOC（2509.13989）</td>
+                  <td>必须引用，不能再声称新问题</td>
+                </tr>
+                <tr>
+                  <td>Singing / song：指令连续强度编辑（保身份）</td>
+                  <td><span class="tag tag-ok">低（空白）</span></td>
+                  <td>SongCraft（Meta，离散属性替换）、AnyEdit（NeurIPS 2026，内容编辑）、YuE2/ACE-Step（teacher）</td>
+                  <td>都没有强度轴</td>
+                </tr>
+                <tr>
+                  <td>Music/Singing：text 控制分辨率 benchmark</td>
+                  <td><span class="tag tag-warn">低–中</span></td>
+                  <td>SILA（预设档位）、FoleyForge 的 SILA 档位、Beyond Prompted Agreement、MMAE/SMEBench</td>
+                  <td>只有碎片，没有心理测量式的整体问题</td>
+                </tr>
+                <tr>
+                  <td>大模型蒸馏 + morph → 强度 student</td>
+                  <td><span class="tag tag-ok">低（空白）</span></td>
+                  <td>未发现</td>
+                  <td>Suno 条款限制训练，只能黑盒评测</td>
+                </tr>
+                <tr>
+                  <td>产品层（Suno / Udio / ElevenLabs / Lyria / Firefly）</td>
+                  <td><span class="tag tag-ok">低（不构成学术撞车）</span></td>
+                  <td>Udio Remix Variance、Suno Creative Sliders、ElevenLabs condition_strength</td>
+                  <td>它们是“被测对象”和动机证据</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="comp-top5">最危险的 5 个（按威胁排序）</h3>
+          <ol>
+            <li>
+              <strong>MusicMorpher: Music Morphing via Style Tokens</strong>（ICLR 2027 在投）—
+              <a href="https://acceptodds.com/papers/iclr2027-49500">https://acceptodds.com/papers/iclr2027-49500</a>，项目页
+              <a href="https://musicmorpher.github.io/">https://musicmorpher.github.io/</a>。叙事、数据引擎、轨迹级指标都与我们的 Phase 1 重合；无代码；3 位评审均分 2.00（量表未核实），主要批评：related work 缺失、不可复现、“training-free”不严谨、语义插值有效性评估不足。结果未出；即使被拒，作者很可能改投（ICASSP/NeurIPS 2027 都有可能）。
+            </li>
+            <li>
+              <strong>FoleyForge</strong>（Adobe / NYU，2026-11-05，ICASSP 2027）—
+              <a href="https://arxiv.org/abs/2611.08695">https://arxiv.org/abs/2611.08695</a>。训练得到的 edit strength（msMel 距离，经 CFG）+ none/subtle/moderate/pronounced/drastic 文字档位，单调上升。无官方代码。Adobe 这一组（Sketch2Sound→SILA→Mix2Morph→Smorph→FoleyForge→CrossEdit）连续在“声音 morph / 可控编辑”上发表，向音乐/歌曲扩展只是时间问题。
+            </li>
+            <li>
+              <strong>E-VOC：Do You Hear What I Mean?</strong>（ICASSP 2026）—
+              <a href="https://arxiv.org/abs/2509.13989">https://arxiv.org/abs/2509.13989</a>。speech 上程度副词 + 分级情绪强度的人评，已经证明“文字只能分很粗的档”。我们的 benchmark 在 speech 一块只能算延伸。
+            </li>
+            <li>
+              <strong>FreeSliders</strong>（2025-10-30）—
+              <a href="https://arxiv.org/abs/2511.00103">https://arxiv.org/abs/2511.00103</a>。在 SAO 上评测音频 slider，还提出了“尺度饱和 + 感知均匀重参数化”；审稿人会问“和它的音频部分有何区别”。有开源代码，可直接当基线。
+            </li>
+            <li>
+              <strong>UniSlider</strong>（图像，2026-10-05）—
+              <a href="https://arxiv.org/abs/2610.06831">https://arxiv.org/abs/2610.06831</a>。“滑杆必须感知线性、单调”被明确提出并有 benchmark；我们的“人评校准的音频距离 + 线性度/均匀性”如果只是换成音频，会被看作它的音频版。（次要：SongCraft <a href="https://arxiv.org/abs/2609.16315">https://arxiv.org/abs/2609.16315</a> 是 song 编辑最强对手，但无强度轴。）
+            </li>
+          </ol>
+
+          <h3 id="comp-gaps">仍然明显开放的部分</h3>
+          <ol>
+            <li><strong>Singing / song 的指令连续强度编辑</strong>：保歌词（WER/PER）、保旋律（F0/chroma）、保歌手相似度下，调“风格/情绪/演唱技巧/制作”的强度。没有任何工作（SongCraft 是离散属性替换；AnyEdit 是歌词/内容编辑；TechSinger 是合成端的技巧标签）。</li>
+            <li><strong>文字控制分辨率的心理测量式 benchmark（music/singing/SFX/speech 统一）</strong>：可靠区分档数 K 与 bits、同一个副词的跨歌曲/跨编辑类型一致性、edit→regenerate 边界（身份跌破阈值处）。现有工作只测其中的碎片：E-VOC（speech 副词人评）、SILA/FoleyForge（预设档位）、FreeSliders（尺度饱和）、Beyond Prompted Agreement（ACE-Step 1.5 的离散指令效果）、MMAE/SMEBench（只测是否编辑对）。</li>
+            <li><strong>“大模型蒸馏 + morph → 强度滑杆 student”</strong>：没有发现。YuE2 / ACE-Step 1.5 可当 teacher；Suno / Udio / ElevenLabs 只能黑盒评测（它们已经有 Variance、Audio Influence、condition_strength 等粗粒度旋钮，正好成为“被测对象”）。</li>
+            <li><strong>混音式假平滑的检测与校准</strong>：MusicMorpher 已把 crossfade 作为基线并提出 MPS 指标（有人评验证，62.6–65.2% 一致率），所以“人评校准的平滑度指标”不再完全新；但“把 crossfade 与真正语义插值区分开”的混合检测、以及跨指令类型的强度可比性，仍是空缺。</li>
+            <li><strong>统一的、指令感知的强度 projector</strong>（任意自由指令，一个模型）：音频里目前是逐概念 LoRA（Audio Concept Sliders）、逐属性 steering（语音情绪）或训练无关 knob（FreeSliders、ControlVCI、NSA）。注意 FoleyForge 的 edit-strength 条件是“从输入输出对派生的标量”，没有指令感知的校准。</li>
+          </ol>
+
+          <h3 id="comp-position">推荐定位与必比基线</h3>
+          <p><strong>一句话定位（建议）</strong>：<em>How finely can text control audio edits? A calibrated strength slider for singing and song editing, and the first psychometric benchmark of text-control resolution.</em></p>
+          <p>对论文结构的建议：</p>
+          <ul>
+            <li>第一贡献：benchmark + insight（文字能分几档、跨源是否校准、编辑→重生成边界），横跨 speech / SFX / music / singing，把 E-VOC、SILA 档位、FoleyForge 的档位纳入同一测量框架。</li>
+            <li>第二贡献：面向 singing/song 的强度编辑器（projector + LoRA，teacher 满强度 + morph 中间态 + 过滤；teacher 用 ACE-Step 1.5 / YuE2 / SAO-Instruct），<strong>强调一个模型任意指令、身份约束、可校准</strong>，与 MusicMorpher（per-pair、training-free）形成对照。</li>
+            <li>第三贡献（可选）：音频版“人评校准距离”选择实验 + 混音检测。注意与 MusicMorpher 的 MPS、SoundMorpher 的感知均匀二分搜索、UniSlider 的线性度目标有部分重合，只能作为副产品。</li>
+            <li>环境声只做验证域，并把 FoleyForge 的 edit strength + SILA 档位复现在 SAO-Instruct 上作为 SFX 基线；speech 同理（SEmoEdit、EmoKnob 式 α、Step-Audio-EditX 迭代）。</li>
+          </ul>
+          <p><strong>必比基线清单</strong>：交叉淡化（必须）、SDEdit 强度扫描、ControlVCI φ、FreeSliders（SAO）、MorphFader、SoundMorpher、Smorph、MusicMorpher（无代码，需要按论文复现或联系作者）、FoleyForge 式 edit-strength/CFG（SFX）、Udio Remix Variance / Suno Audio Influence / ElevenLabs condition_strength（黑盒）。</p>
+
+          <h3 id="comp-limits">检索范围与局限</h3>
+          <p>已覆盖：</p>
+          <ul>
+            <li>arXiv API（截至 2026-12-08）约 60 条关键词/类别查询（audio/music/speech/singing × editing / morphing / slider / strength / intensity / steering / benchmark / ICASSP 2027），并逐篇读取摘要与 comment 字段；</li>
+            <li>Semantic Scholar：Kontinuous Kontext 的施引文献 24 篇，全部为图像/视频，<strong>没有音频论文</strong>（MusicMorpher 未上 arXiv，所以搜不到）；</li>
+            <li>OpenReview ICLR 2027：通过公开搜索接口列出相关投稿标题；<strong>OpenReview 页面本身对我们返回 403/验证挑战，没有打开</strong>，因此 ICLR 2027 条目的摘要与评审意见来自镜像站 acceptodds.com（它复制 OpenReview 的摘要和评审），评审均分的量表未核实；</li>
+            <li>GitHub 仓库搜索（audio slider / morphing / singing editing 等）；</li>
+            <li>网页：Suno、Udio、ElevenLabs、Google Lyria RealTime、Adobe、Meta、Sony CSL、ByteDance Seed-Music、Tencent LeVo 2、Alibaba Qwen-Music、MiniMax；NeurIPS 2026 接收列表（未发现相关连续强度音频编辑论文，AnyEdit 为 NeurIPS 2026 接收）。</li>
+          </ul>
+          <p>未覆盖 / 受限：</p>
+          <ul>
+            <li>Google Scholar 未直接访问；ISMIR 2026 / Interspeech 2026 / ICASSP 2027 论文集没有逐一翻，只通过 arXiv 的 comment 字段捕捉（命中：FoleyForge、MusicFlux、SteerSpeech、LARA-Gen 为 ICASSP 2027 在投；Smorph、MuseCPEval 为 ISMIR 2026；MeloDISinger、Bagpiper-Edit 为 Interspeech 2026）；</li>
+            <li>未公开或匿名、尚未上 arXiv 的投稿（ICASSP 2027 大部分、NeurIPS 2027 同行）不可见——<strong>这是最大的残余风险</strong>；</li>
+            <li>一部分条目的“代码是否开源”标为“未核实”，没有逐个打开仓库。</li>
+            <li>公司博客只做了搜索，没有逐家深读；Firefly 与 Seed-Music 的描述依据搜索摘要，已在条目里标注。</li>
+          </ul>
+
+          <h3 id="comp-actions">行动清单，以及对原规划的修正</h3>
+          <p>行动清单：</p>
+          <ol>
+            <li><strong>立刻</strong>：读 MusicMorpher 全文与评审（<a href="https://acceptodds.com/papers/iclr2027-49500">https://acceptodds.com/papers/iclr2027-49500</a>），整理它的弱点作为我们的差异化论据（语义插值有效性缺乏评估、需要 beat 对齐限制了适用面、无 singing、无文字分辨率、无代码）。</li>
+            <li><strong>本周</strong>：复现一个最小的 SFX 探针（SAO-Instruct + 强度 projector），同时用同样数据跑 FreeSliders 与 FoleyForge 式 edit-strength，确认“指令感知 projector”相对它们有可测的提升；没有提升就别在 SFX 上花时间。</li>
+            <li><strong>2 周内</strong>：做文字分辨率的小规模 pilot（1 首歌 × 3 种编辑 × 5 档副词，ACE-Step 1.5 + Udio/Suno 黑盒），看档数是否真的 ≤3；这是 benchmark 站得住的前提。</li>
+            <li><strong>持续监控</strong>（每周一次）：arXiv 搜 “music editing strength / morphing / slider”，关注 Adobe 一组（Flores García、Seetharaman、Nieto、Salamon）、MusicMorpher 作者、FoleyForge 代码发布；ICLR 2027 结果公布后（通常在年初，具体日期未核实）看 MusicMorpher 是否接收/改投。</li>
+            <li><strong>措辞</strong>：全文避免 “first”；引言里主动写 “concurrent MusicMorpher / FoleyForge” 并说明差异，否则审稿人会替我们写。</li>
+          </ol>
+          <p>对既有规划的修正建议：</p>
+          <ul>
+            <li>相关工作表里应加入：<strong>MusicMorpher、E-VOC、SongCraft、UniSlider、Audio Concept Sliders、TADA、LARA-Gen、SEmoEdit/SteerSpeech 等 speech 强度 steering、Stable Audio 3</strong>；风险一节里“同期工作”目前只写了 FoleyForge / FreeSliders / Smorph，应把 MusicMorpher 置于首位。</li>
+            <li>FoleyForge 的“代码是否开源未核实”已核实：<strong>没有官方代码/权重</strong>（只有 demo 页）；它还把 SILA 式文字档位（none→drastic）做成了第二条强度通道，因此规划里“text 档位只是我们才做”的说法需要改。</li>
+            <li>规划里“Kontinuous Kontext 原文的 morph 数据引擎需要过滤”这点，MusicMorpher 已经用来作为论据（“interpolating zero-noise latents is non-smooth”），不能再当作我们的新观察。</li>
+            <li>“ControlVCI (2509.17219)” 经核实：论文题目为 <em>Virtual Consistency for Audio Editing</em>，ControlVCI 是其中带 φ 强度参数的变体。</li>
+          </ul>
+
+          <h3 id="comp-list">逐条清单（52 条）</h3>
+          <p>下表按扫描文件的撞车程度排列（高 3、中 14、低 35）。可按重叠和域筛选，点表头按重叠、名称或域排序。摘要和差异化用扫描原文，不改写。</p>
+          <div class="filters" role="group" aria-label="筛选竞品">
+            <button type="button" data-overlap-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-overlap-filter="高" aria-pressed="false">高</button>
+            <button type="button" data-overlap-filter="中" aria-pressed="false">中</button>
+            <button type="button" data-overlap-filter="低" aria-pressed="false">低</button>
+            <label>
+              <span class="fine">域</span>
+              <select id="domain-filter" aria-label="按域筛选">
+                <option value="all">全部域</option>
+              </select>
+            </label>
+            <label>
+              <span class="fine">搜索</span>
+              <input id="competitor-search" type="search" placeholder="名称、摘要、域" aria-label="搜索竞品" />
+            </label>
+          </div>
+          <p class="fine" id="competitor-count"></p>
           <div class="comp-list" id="competitor-root">
             <p class="fine">正在读取 data/competitors.json…</p>
           </div>

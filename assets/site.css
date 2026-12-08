@@ -52,6 +52,7 @@ body::before {
 a {
   color: var(--accent-ink);
   text-underline-offset: 0.18em;
+  overflow-wrap: anywhere;
 }
 
 a:hover {
@@ -246,6 +247,8 @@ main {
 main section {
   scroll-margin-top: 1rem;
   margin: 0 0 2.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 main h2 {
@@ -377,6 +380,15 @@ tr.is-emphasis td {
 .tag-warn {
   color: var(--warn);
   background: #f8e7d2;
+}
+
+.tag-ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+h3[id] {
+  scroll-margin-top: 1rem;
 }
 
 .split {
@@ -558,6 +570,8 @@ main ol {
 .filters input[type="search"] {
   border-radius: 8px;
   padding: 0.28rem 0.7rem;
+  width: 14rem;
+  max-width: 100%;
 }
 
 .filters input[type="search"] {
@@ -688,9 +702,64 @@ main ol {
 }
 
 .comp-list {
-  display: grid;
-  gap: 0.7rem;
   margin-top: 0.4rem;
+  max-width: none;
+}
+
+.comp-table {
+  min-width: 0;
+  width: 100%;
+}
+
+.comp-table td:nth-child(2) {
+  min-width: 12rem;
+}
+
+.comp-detail td {
+  background: #f7f3ec;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.comp-detail p {
+  max-width: 52rem;
+}
+
+.sort-btn {
+  font: inherit;
+  font-weight: 680;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sort-btn[aria-sort="ascending"]::after {
+  content: " ↑";
+}
+
+.sort-btn[aria-sort="descending"]::after {
+  content: " ↓";
+}
+
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin: 0.6rem 0 1rem;
+  padding: 0;
+  list-style: none;
+  max-width: none;
+}
+
+.section-nav li {
+  margin: 0;
+  max-width: none;
+}
+
+.section-nav a {
+  font-size: 0.9rem;
 }
 
 .comp {
@@ -716,6 +785,7 @@ main ol {
   padding: 0.08rem 0.55rem;
   font-size: 0.78rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .ov-high {

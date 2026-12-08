@@ -26,21 +26,21 @@ python3 -m http.server 8000
 
 ## 更新竞品
 
-只改 [`data/competitors.json`](data/competitors.json)。每条包含：
+只改 [`data/competitors.json`](data/competitors.json)。文件是一个对象：`lastUpdated`（`YYYY-MM-DD`）和 `competitors` 数组。当前数组是 2026-12-08 的扫描，共 52 条。每条字段：
 
 | 字段 | 含义 |
 | --- | --- |
 | `name` | 名称 |
-| `link` | 链接；原文没有就留空字符串 |
-| `org` | 机构；原文没有就留空 |
-| `date` | 原文给出的时间或编号 |
+| `link` | 链接 |
+| `org` | 机构 |
+| `date` | 时间 |
 | `domain` | 域 |
-| `summary` | 原文里的做法 |
-| `code` | 代码或权重情况；不知道就留空 |
-| `overlap` | `high` / `medium` / `low` |
+| `summary` | 做法 |
+| `code` | 代码或权重情况 |
+| `overlap` | `高` / `中` / `低`（页面也认 `high` / `medium` / `low`） |
 | `differentiation` | 和本计划的差别 |
 
-当前文件只收录规划原文已经点名的工作。更完整的列表以后补进同一个文件。原文没有的机构、日期、代码留空，不要新编论文或数字。
+页面上的结论、矩阵、空白、定位、必比基线和修正写在 `index.html` 的竞品一节，来自同一次扫描。改条目只改 JSON；不要在 JSON 里补扫描文件没有的论文或数字。清单可按重叠和域筛选，表头可按重叠、名称、域排序。
 
 ## 启用 GitHub Pages
 
